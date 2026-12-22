@@ -260,6 +260,8 @@ code, .mono { font-family: var(--font-mono); }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--primary); }
 .canvas-note { font-size: 12px; color: var(--muted); text-align: right; }
+.canvas-tools { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
+.canvas-tools .btn[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
 
 .canvas-body { flex: 1; min-height: 0; overflow-y: auto; }
 .doc-scroll { padding: var(--space-6) var(--space-5) 80px; }

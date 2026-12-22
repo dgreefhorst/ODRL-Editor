@@ -595,6 +595,18 @@ function handleClick(e) {
       renderAll();
       return;
     }
+    if (action === 'toggle-source') {
+      state.tab = state.tab === 'source' ? 'policy' : 'source';
+      state.resetCanvasScroll = true;
+      renderAll();
+      return;
+    }
+    if (action === 'toggle-help') {
+      state.tab = state.tab === 'help' ? 'policy' : 'help';
+      state.resetCanvasScroll = true;
+      renderAll();
+      return;
+    }
     if (action === 'apply-source') {
       const ta = document.getElementById('source-editor');
       if (ta) { state.sourceText = ta.value; state.sourceDirty = true; }
@@ -611,9 +623,8 @@ function handleClick(e) {
   }
   const tabEl = e.target.closest('[data-tab]');
   if (tabEl) {
-    const tab = tabEl.dataset.tab;
-    if (tab === 'policy' || tab === 'source') {
-      state.tab = tab;
+    if (tabEl.dataset.tab === 'policy') {
+      state.tab = 'policy';
       state.resetCanvasScroll = true;
       renderAll();
     }

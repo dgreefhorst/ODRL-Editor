@@ -169,11 +169,16 @@ function renderTabs() {
   document.querySelectorAll('.tab[data-tab]').forEach(tab => {
     tab.setAttribute('aria-selected', String(tab.dataset.tab === state.tab));
   });
+  const sourceBtn = document.getElementById('source-btn');
+  if (sourceBtn) sourceBtn.setAttribute('aria-pressed', String(state.tab === 'source'));
+  const helpBtn = document.getElementById('help-btn');
+  if (helpBtn) helpBtn.setAttribute('aria-pressed', String(state.tab === 'help'));
   const note = document.getElementById('canvas-note');
   if (note) {
     const notes = {
       policy: '',
-      source: T('Turtle-bron van de geladen graaf', 'Turtle source of the loaded graph')
+      source: T('Turtle-bron van de geladen graaf', 'Turtle source of the loaded graph'),
+      help: ''
     };
     note.textContent = notes[state.tab] || '';
   }
@@ -282,6 +287,10 @@ function renderCanvas() {
     body.innerHTML = renderSourceTab();
     return;
   }
+  if (state.tab === 'help') {
+    body.innerHTML = renderHelpTab();
+    return;
+  }
   body.innerHTML = renderPolicyTab();
 }
 
@@ -302,7 +311,7 @@ function renderPolicyDocumentHtml() {
   const policies = getAllPolicies();
   if (!policies.length) {
     const hasQuads = state.store.getQuads().length > 0;
-    return hasQuads ? '<div class="empty-state"><h2>' + esc(T('Nog geen beleid in deze graaf', 'No Policy in this graph yet')) + '</h2></div>' : '<div class="empty-state"></div>';
+    return hasQuads ? '<div class="empty-state"><h2>' + esc(T('Nog geen beleid in deze graaf', 'No Policy in this graph yet')) + '</h2></div>' : '';
   }
   const policy = nn(state.activePolicyIri);
   if (!policy || !isPolicyNode(policy)) {
@@ -620,6 +629,73 @@ function renderConditionRow(c, rule) {
     if (sources.length) html += '<span class="meta-text">· ' + sources.length + (sources.length === 1 ? T(' realisatie', ' realisation') : T(' realisaties', ' realisations')) + '</span>';
   }
   html += '</div></div></div>';
+  return html;
+}
+
+/* ---------- Help screen ---------- */
+
+function renderHelpTab() {
+  const blocks = [
+    {
+      title: T('Wat is deze editor?', 'What is this editor?'),
+      summary: T('Een visuele editor voor het Nederlands profiel op ODRL (Open Digital Rights Language). Je maakt en bewerkt hiermee ODRL-beleid in Turtle/RDF, met ondersteuning voor de Nederlandse afspraken en begrippen uit het ODRL Application Profile NL.', 'A visual editor for the Dutch profile of ODRL (Open Digital Rights Language). Use it to create and edit ODRL policies in Turtle/RDF, with support for the Dutch agreements and concepts from the ODRL Application Profile NL.'),
+      lines: [
+        T('Beleidsvormen: regelset (Set), aanbod (Offer), overeenkomst (Agreement) en verzoek (Request).', 'Policy types: Set, Offer, Agreement and Request.'),
+        T('Regels: toestemming (Permission), verbod (Prohibition) en plicht (Duty), met voorwaarden en logische voorwaarden.', 'Rules: Permission, Prohibition and Duty, with constraints and logical constraints.')
+      ]
+    },
+    {
+      title: T('Aan de slag', 'Getting started'),
+      summary: T('De editor start leeg. Open een bestaand beleid of maak een nieuw beleid aan.', 'The editor starts empty. Open an existing policy or create a new one.'),
+      lines: [
+        T('Klik op "Open bestand" of sleep een of meerdere Turtle-bestanden (.ttl) in het venster.', 'Click "Open file" or drag one or more Turtle files (.ttl) into the window.'),
+        T('Maak links een nieuw beleid aan door de beleidssoort te kiezen en op + te klikken.', 'Create a new policy on the left by choosing the policy type and clicking +.'),
+        T('Kies links een beleid om de regels in het midden te bekijken en te bewerken.', 'Choose a policy on the left to view and edit its rules in the middle.'),
+        T('Klik op een term om de eigenschappen rechts te bekijken en aan te passen.', 'Click a term to view and edit its properties on the right.'),
+        T('Klik op "Bron" om de Turtle-tekst direct te bewerken. Met "Download" sla je het project op als Turtle-bestand.', 'Click "Source" to edit the Turtle text directly. Use "Download" to save the project as a Turtle file.')
+      ]
+    },
+    {
+      title: T('Weergaven en eigenschappen', 'Views and properties'),
+      summary: T('Het middenscherm toont het beleid; rechts staan de eigenschappen van het geselecteerde object.', 'The middle screen shows the policy; the right panel shows the properties of the selected object.'),
+      lines: [
+        T('Beleid: de documentweergave met beleidsgegevens, regels, voorwaarden en status.', 'Policy: the document view with policy metadata, rules, constraints and status.'),
+        T('Bron: de Turtle-bron van de geladen graaf. Pas wijzigingen toe om de graaf opnieuw te lezen.', 'Source: the Turtle source of the loaded graph. Apply changes to re-read the graph.'),
+        T('Eigenschappen: labels, definities, partijen, geldigheid, acties en voorwaarden van een object.', 'Properties: labels, definitions, parties, validity, actions and constraints of an object.'),
+        T('Gebruik de zoekbalk links om objecten op label of IRI te vinden, en groepeer regels op dimensies.', 'Use the search box on the left to find objects by label or IRI, and group rules by dimensions.')
+      ]
+    },
+    {
+      title: T('Nederlands profiel en visualisatieregels', 'Dutch profile and visualisation rules'),
+      summary: T('De editor begrijpt de Nederlandse begrippen en toont aandachtspunten volgens de visualisatieregels.', 'The editor understands the Dutch concepts and shows attention points based on the visualisation rules.'),
+      lines: [
+        T('Het vocabulaire van het Nederlandse profiel (apnl:) wordt herkend, net als ODRL-kern, DPV, SHACL, PROV en DCAT.', 'The Dutch profile vocabulary (apnl:) is recognised, as are the ODRL core, DPV, SHACL, PROV and DCAT vocabularies.'),
+        T('Een regel krijgt status "gerealiseerd" via prov:wasDerivedFrom of een eigen markering; de status van een beleid volgt de geldigheidsdata.', 'A rule gets "realised" status via prov:wasDerivedFrom or a marking; a policy status follows its validity dates.'),
+        T('Technische en organisatorische maatregelen (dpv:TechnicalMeasure / dpv:OrganisationalMeasure) tellen niet mee in de status.', 'Technical and organisational measures (dpv:TechnicalMeasure / dpv:OrganisationalMeasure) do not count towards the status.')
+      ]
+    },
+    {
+      title: T('Sneltoetsen', 'Shortcuts'),
+      summary: T('Handige toetsen tijdens het werken.', 'Useful keys while working.'),
+      lines: [
+        T('Ctrl/Cmd+Z: ongedaan maken; Ctrl/Cmd+Shift+Z: opnieuw uitvoeren.', 'Ctrl/Cmd+Z: undo; Ctrl/Cmd+Shift+Z: redo.'),
+        T('Esc: sluit het eigenschappenpaneel op een smal scherm.', 'Esc: closes the properties panel on a narrow screen.')
+      ]
+    }
+  ];
+  let html = '<div class="rules-view help-view">';
+  html += '<h1 class="doc-title">' + esc(T('Help', 'Help')) + '</h1>';
+  html += '<p class="rules-intro">' + esc(T('Deze editor helpt je om ODRL-beleid voor het Nederlands profiel leesbaar te bekijken en te bewerken.', 'This editor helps you view and edit ODRL policies for the Dutch profile in a readable way.')) + '</p>';
+  html += '<div class="check-list">';
+  blocks.forEach((b, i) => {
+    html += '<section class="check-item"><div class="check-head"><span class="check-num">' + String(i + 1).padStart(2, '0') + '</span>'
+      + '<div class="check-main"><div class="check-title">' + esc(b.title) + '</div>'
+      + '<p class="check-summary">' + esc(b.summary) + '</p>'
+      + '<div class="check-details">'
+      + b.lines.map(line => '<div class="check-line"><span class="bullet"></span><span>' + esc(line) + '</span></div>').join('')
+      + '</div></div></div></section>';
+  });
+  html += '</div></div>';
   return html;
 }
 

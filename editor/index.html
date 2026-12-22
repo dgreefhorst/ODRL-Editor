@@ -76,9 +76,12 @@
       <div class="canvas-bar">
         <div class="tabs" role="tablist" aria-label="Weergave" data-i18n-aria="view">
           <button type="button" class="tab" role="tab" id="tab-policy" data-tab="policy" aria-selected="true"><span data-i18n="tab_policy">Beleid</span></button>
-          <button type="button" class="tab" role="tab" id="tab-source" data-tab="source" aria-selected="false"><span data-i18n="tab_source">Bron</span></button>
         </div>
-        <div class="canvas-note" id="canvas-note"></div>
+        <div class="canvas-tools">
+          <div class="canvas-note" id="canvas-note"></div>
+          <button type="button" class="btn ghost small" id="source-btn" data-action="toggle-source" aria-pressed="false"><span data-i18n="tab_source">Bron</span></button>
+          <button type="button" class="btn ghost small" id="help-btn" data-action="toggle-help" aria-pressed="false"><span data-i18n="help">Help</span></button>
+        </div>
       </div>
       <div class="canvas-body" id="canvas-body"></div>
     </main>
