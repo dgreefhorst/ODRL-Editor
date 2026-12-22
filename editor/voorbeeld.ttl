@@ -1,0 +1,423 @@
+# ODRL editor — voorbeeldgraaf voor de visualisatieregels
+# Bevat: labels/definities, herbruikbare regels, een collectiehiërarchie,
+# beleidsrelaties, versies met geldigheid, groeperingsdimensies,
+# realisatie-links/markers en een SHACL-domeinvorm.
+
+@prefix ex:      <https://voorbeeld.overheid.nl/odrl/> .
+@prefix odrl:    <http://www.w3.org/ns/odrl/2/> .
+@prefix dct:     <http://purl.org/dc/terms/> .
+@prefix dcat:    <http://www.w3.org/ns/dcat#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix schema:  <https://schema.org/> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix dash:    <http://datashapes.org/dash#> .
+@prefix qb:      <http://purl.org/linked-data/cube#> .
+@prefix dpv:     <https://w3id.org/dpv#> .
+@prefix apnl:    <https://standaarden.overheid.nl/odrl-ap-nl/> .
+
+# =============================================================================
+# Termen, partijen, doelen en waarden
+# =============================================================================
+
+<https://identifier.overheid.nl/tooi/id/gemeente/gm0363> a odrl:Party ;
+    rdfs:label "gemeente Amsterdam"@nl , "municipality of Amsterdam"@en ;
+    skos:altLabel "Amsterdam"@nl .
+
+ex:medewerkers a odrl:PartyCollection ;
+    rdfs:label "medewerkers van de gemeente"@nl , "municipal employees"@en ;
+    skos:definition "Medewerkers die in dienst zijn van de gemeente Amsterdam."@nl ,
+                   "Employees of the municipality of Amsterdam."@en .
+
+ex:medewerkers-burgerzaken a odrl:PartyCollection ;
+    rdfs:label "medewerkers Burgerzaken"@nl , "Civil Affairs employees"@en ;
+    skos:definition "Medewerkers van de afdeling Burgerzaken."@nl ,
+                   "Employees of the Civil Affairs department."@en ;
+    odrl:source ex:medewerkers ;
+    odrl:refinement [ a odrl:Constraint ;
+        odrl:leftOperand ex:afdeling ;
+        odrl:operator odrl:eq ;
+        odrl:rightOperand ex:burgerzaken ] .
+
+ex:afdeling a odrl:LeftOperand , skos:Concept ;
+    rdfs:label "afdeling"@nl , "department"@en ;
+    skos:definition "Afdeling van de gemeente waar de medewerker werkt."@nl ,
+                   "Municipal department where the employee works."@en .
+
+ex:opleiding a odrl:LeftOperand , skos:Concept ;
+    rdfs:label "laadpaalopleiding"@nl , "charging-station training"@en ;
+    skos:definition "Datum waarop de medewerker voor het laatst de laadpaalopleiding volgde."@nl ,
+                   "Date on which the employee last completed the charging-station training."@en .
+
+ex:momentVanBevraging a odrl:LeftOperand , skos:Concept ;
+    rdfs:label "moment van bevraging"@nl , "time of query"@en ;
+    skos:definition "Tijdstip waarop de bevraging wordt gedaan."@nl ,
+                   "Moment at which the query is made."@en .
+
+ex:geheimhoudingsverklaring a odrl:LeftOperand , skos:Concept ;
+    rdfs:label "geheimhoudingsverklaring"@nl , "confidentiality statement"@en ;
+    skos:definition "Verklaring dat de medewerker de opgevraagde gegevens vertrouwelijk behandelt."@nl ,
+                   "Statement that the employee treats retrieved data confidentially."@en .
+
+ex:afhandeling-afgerond a skos:Concept ;
+    rdfs:label "aanvraag afgehandeld"@nl , "application settled"@en ;
+    skos:definition "De gebeurtenis dat de aanvraag is afgehandeld."@nl ,
+                   "The event that the application has been settled."@en .
+
+ex:burgerzaken a skos:Concept ;
+    rdfs:label "Burgerzaken"@nl , "Civil Affairs"@en ;
+    skos:definition "De afdeling Burgerzaken van de gemeente."@nl ,
+                   "The municipality's Civil Affairs department."@en .
+
+ex:doel-registratie-laadpalen a skos:Concept ;
+    rdfs:label "Registratie van laadpalen"@nl , "Registration of charging stations"@en ;
+    skos:definition "Het doel om de plaatsing en registratie van laadpalen te ondersteunen."@nl ,
+                   "The purpose of supporting the placement and registration of charging stations."@en .
+
+ex:doel-handhaving a skos:Concept ;
+    rdfs:label "Handhaving laadpalen"@nl , "Enforcement of charging stations"@en ;
+    skos:definition "Het doel om toezicht en handhaving rond laadpalen uit te voeren."@nl ,
+                   "The purpose of carrying out supervision and enforcement around charging stations."@en .
+
+ex:kanaal-spontaan a skos:Concept ;
+    rdfs:label "spontane verstrekking"@nl , "spontaneous supply"@en ;
+    skos:definition "Verstrekking op initiatief van de aanbieder bij een mutatie."@nl ,
+                   "Supply initiated by the provider when data changes."@en .
+
+ex:kanaal-adhoc a skos:Concept ;
+    rdfs:label "ad hoc verstrekking"@nl , "ad hoc supply"@en ;
+    skos:definition "Verstrekking op verzoek van de afnemer."@nl ,
+                   "Supply at the request of the consumer."@en .
+
+ex:werktijden a skos:Concept ;
+    rdfs:label "werktijden"@nl , "working hours"@en ;
+    skos:definition "Het tijdvenster maandag tot vrijdag 09:00 tot 17:00."@nl ,
+                   "The time window Monday to Friday 09:00 to 17:00."@en .
+
+ex:nietOuderDan a odrl:Operator , skos:Concept ;
+    rdfs:label "niet ouder dan"@nl , "not older than"@en ;
+    skos:definition "Geldt als de datum niet verder terugligt dan de opgegeven periode (xsd:duration)."@nl ,
+                   "Holds when the date lies no further back than the given period (xsd:duration)."@en .
+
+ex:binnen a odrl:Operator , skos:Concept ;
+    rdfs:label "binnen"@nl , "within"@en ;
+    skos:definition "Geldt als het tijdstip binnen het opgegeven tijdvenster valt."@nl ,
+                   "Holds when the moment falls within the given time window."@en .
+
+apnl:verwerkingsverzoek a odrl:LeftOperand , skos:Concept ;
+    rdfs:label "verwerkingsverzoek"@nl , "processing request"@en ;
+    skos:definition "Het verzoek dat tegen technisch beleid wordt getoetst."@nl ,
+                   "The request that is tested against technical policy."@en .
+
+apnl:conformsToPolicy a odrl:Operator , skos:Concept ;
+    rdfs:label "voldoet aan beleid"@nl , "conforms to policy"@en ;
+    skos:definition "Geldt als de toets van het verwerkingsverzoek tegen het technisch beleid de beslissing waar oplevert."@nl ,
+                   "Holds when testing the processing request against technical policy yields a true decision."@en .
+
+# ---- Assets en een benoemde collectiehiërarchie (regel 3) -------------------
+
+ex:brp-velden a odrl:AssetCollection ;
+    rdfs:label "BRP-velden voor laadpalen"@nl , "BRP fields for charging stations"@en ;
+    skos:definition "De persoonsgegevens uit de BRP die voor registratie van laadpalen nodig zijn."@nl ,
+                   "The personal data from the BRP needed for registering charging stations."@en .
+
+ex:Veld a owl:Class ;
+    rdfs:label "Veld"@nl , "Field"@en ;
+    skos:definition "Een benoemd gegeven binnen een BRP-collectie."@nl ,
+                   "A named data item within a BRP collection."@en .
+
+ex:veld-bsn a odrl:Asset , ex:Veld ;
+    odrl:partOf ex:brp-velden ;
+    rdfs:label "burgerservicenummer"@nl , "citizen service number"@en .
+
+ex:veld-naam a odrl:Asset , ex:Veld ;
+    odrl:partOf ex:brp-velden ;
+    rdfs:label "naam"@nl , "name"@en .
+
+ex:veld-voornamen a odrl:Asset , ex:Veld ;
+    odrl:partOf ex:veld-naam ;
+    rdfs:label "voornamen"@nl , "given names"@en .
+
+ex:veld-geslachtsnaam a odrl:Asset , ex:Veld ;
+    odrl:partOf ex:veld-naam ;
+    rdfs:label "geslachtsnaam"@nl , "surname"@en .
+
+ex:veld-woonadres a odrl:Asset , ex:Veld ;
+    odrl:partOf ex:brp-velden ;
+    rdfs:label "woonadres"@nl , "residential address"@en .
+
+# ---- Domeinklasse en SHACL-domeinvorm (regel 8) -----------------------------
+
+ex:Toegangsmodule a owl:Class ;
+    rdfs:label "toegangsmodule"@nl , "access module"@en ;
+    skos:altLabel "Module"@nl ;
+    skos:definition "Een technische module die toegangsbeleid afdwingt."@nl ,
+                   "A technical module enforcing access policy."@en .
+
+ex:bundle-cedar a ex:Toegangsmodule ;
+    rdfs:label "Cedar-bundel laadpalen"@nl , "Cedar bundle charging stations"@en ;
+    dct:description "De technische toegangsmodule die het laadpalenbeleid van de gemeente afdwingt."@nl ,
+                    "The technical access module enforcing the municipality's charging-station policy."@en ;
+    dct:format "application/cedar" ;
+    dcat:downloadURL <https://voorbeeld.overheid.nl/modules/cedar/laadpalen.cedar> ;
+    rdfs:comment "Gegenereerd uit de regels van dit beleid; versie 2026-02."@nl ,
+                 "Generated from this policy's rules; version 2026-02."@en .
+
+ex:ToegangsmoduleVorm a sh:NodeShape ;
+    sh:targetClass ex:Toegangsmodule ;
+    sh:property [ sh:path rdfs:label ; dash:propertyRole dash:LabelRole ;
+        sh:name "Naam"@nl , "Name"@en ; sh:order 0 ;
+        dash:viewer dash:LangStringViewer ] ;
+    sh:property [ sh:path rdf:type ;
+        sh:name "Soort"@nl , "Kind"@en ; sh:order 1 ;
+        dash:viewer dash:LabelViewer ] ;
+    sh:property [ sh:path dct:format ;
+        sh:name "Formaat"@nl , "Format"@en ; sh:order 2 ;
+        dash:viewer dash:LiteralViewer ] ;
+    sh:property [ sh:path dcat:downloadURL ;
+        sh:name "Downloadadres"@nl , "Download URL"@en ; sh:order 3 ;
+        dash:viewer dash:URIViewer ] ;
+    sh:property [ sh:path dct:description ; dash:propertyRole dash:DescriptionRole ;
+        sh:name "Samenvatting"@nl , "Summary"@en ; sh:order 4 ;
+        dash:viewer dash:LangStringViewer ] ;
+    sh:property [ sh:path rdfs:comment ;
+        sh:name "Noot"@nl , "Note"@en ; sh:order 5 ;
+        sh:group [ a sh:PropertyGroup ; sh:order 6 ;
+            rdfs:label "Aantekeningen"@nl , "Notes"@en ] ;
+        dash:viewer dash:LangStringViewer ] .
+
+# =============================================================================
+# Dimensies voor groepering (regel 6)
+# =============================================================================
+
+odrl:purpose a qb:DimensionProperty ;
+    sh:order 1 ;
+    rdfs:label "doel"@nl , "purpose"@en .
+
+odrl:deliveryChannel a qb:DimensionProperty ;
+    sh:order 2 ;
+    rdfs:label "kanaal"@nl , "channel"@en .
+
+# =============================================================================
+# Voorwaarden (Constraints) en realisatie-links (regel 7)
+# =============================================================================
+
+ex:vw-doel-laadpalen a odrl:Constraint ;
+    rdfs:label "Doel is registratie van laadpalen"@nl , "Purpose is registration of charging stations"@en ;
+    odrl:leftOperand odrl:purpose ;
+    odrl:operator odrl:eq ;
+    odrl:rightOperand ex:doel-registratie-laadpalen .
+
+ex:vw-kanaal-spontaan a odrl:Constraint ;
+    rdfs:label "Kanaal is spontane verstrekking"@nl , "Channel is spontaneous supply"@en ;
+    odrl:leftOperand odrl:deliveryChannel ;
+    odrl:operator odrl:eq ;
+    odrl:rightOperand ex:kanaal-spontaan .
+
+ex:vw-kanaal-adhoc a odrl:Constraint ;
+    rdfs:label "Kanaal is ad hoc verstrekking"@nl , "Channel is ad hoc supply"@en ;
+    odrl:leftOperand odrl:deliveryChannel ;
+    odrl:operator odrl:eq ;
+    odrl:rightOperand ex:kanaal-adhoc .
+
+ex:vw-doel-handhaving a odrl:Constraint ;
+    rdfs:label "Doel is handhaving van laadpalen"@nl , "Purpose is enforcement of charging stations"@en ;
+    odrl:leftOperand odrl:purpose ;
+    odrl:operator odrl:eq ;
+    odrl:rightOperand ex:doel-handhaving .
+
+ex:vw-aantal a odrl:Constraint ;
+    rdfs:label "Maximaal 10 bevragingen"@nl , "At most 10 queries"@en ;
+    odrl:leftOperand odrl:count ;
+    odrl:operator odrl:lteq ;
+    odrl:rightOperand "10"^^xsd:integer .
+
+ex:vw-opleiding a odrl:Constraint ;
+    rdfs:label "Laadpaalopleiding niet ouder dan een jaar"@nl , "Charging-station training not older than one year"@en ;
+    odrl:leftOperand ex:opleiding ;
+    odrl:operator ex:nietOuderDan ;
+    odrl:rightOperand "P1Y"^^xsd:duration .
+
+ex:vw-werktijd a odrl:Constraint ;
+    rdfs:label "Bevraging binnen werktijden"@nl , "Query within working hours"@en ;
+    odrl:leftOperand ex:momentVanBevraging ;
+    odrl:operator ex:binnen ;
+    odrl:rightOperand ex:werktijden .
+
+ex:vw-geheimhouding a odrl:Constraint , dpv:OrganisationalMeasure ;
+    rdfs:label "Geheimhoudingsverklaring getekend"@nl , "Confidentiality statement signed"@en ;
+    odrl:leftOperand ex:geheimhoudingsverklaring ;
+    odrl:operator odrl:eq ;
+    odrl:rightOperand true .
+
+ex:vw-vernietiging a odrl:Constraint , dpv:OrganisationalMeasure ;
+    rdfs:label "Zodra de aanvraag is afgehandeld"@nl , "Once the application is settled"@en ;
+    odrl:leftOperand odrl:event ;
+    odrl:operator odrl:eq ;
+    odrl:rightOperand ex:afhandeling-afgerond .
+
+# De technische ankers: voorwaarden van type dpv:TechnicalMeasure die zelf de
+# realisatielinks dragen (regel 7). Zij tellen niet mee in de status.
+
+ex:vw-technisch-lezen a odrl:Constraint , dpv:TechnicalMeasure ;
+    rdfs:label "Voldoet aan de toegangsmodule laadpalen"@nl , "Conforms to the charging-stations access module"@en ;
+    odrl:leftOperand apnl:verwerkingsverzoek ;
+    odrl:operator apnl:conformsToPolicy ;
+    odrl:rightOperand ex:bundle-cedar ;
+    prov:wasDerivedFrom ex:regel-lezen , ex:vw-doel-laadpalen , ex:vw-kanaal-spontaan , ex:vw-aantal .
+
+ex:vw-technisch-adhoc a odrl:Constraint , dpv:TechnicalMeasure ;
+    rdfs:label "Voldoet aan de toegangsmodule (ad hoc)"@nl , "Conforms to the access module (ad hoc)"@en ;
+    odrl:leftOperand apnl:verwerkingsverzoek ;
+    odrl:operator apnl:conformsToPolicy ;
+    odrl:rightOperand ex:bundle-cedar ;
+    prov:wasDerivedFrom ex:regel-lezen-adhoc , ex:vw-doel-laadpalen , ex:vw-kanaal-adhoc , ex:vw-aantal .
+
+ex:vw-technisch-verbod a odrl:Constraint , dpv:TechnicalMeasure ;
+    rdfs:label "Voldoet aan de toegangsmodule (verbod)"@nl , "Conforms to the access module (prohibition)"@en ;
+    odrl:leftOperand apnl:verwerkingsverzoek ;
+    odrl:operator apnl:conformsToPolicy ;
+    odrl:rightOperand ex:bundle-cedar ;
+    prov:wasDerivedFrom ex:regel-verbod-verspreiden , ex:vw-doel-handhaving .
+
+# =============================================================================
+# Regels (herbruikbaar: één IRI-knoop, meerdere policies; regel 2)
+# =============================================================================
+
+ex:regel-lezen a odrl:Permission ;
+    odrl:uid ex:regel-lezen ;
+    rdfs:label "BRP-velden lezen voor laadpalen"@nl , "Read BRP fields for charging stations"@en ;
+    dct:description "Medewerkers Burgerzaken mogen de BRP-velden voor laadpalen lezen onder de gestelde voorwaarden."@nl ,
+                    "Civil Affairs employees may read the BRP fields for charging stations under the stated conditions."@en ;
+    odrl:assignee ex:medewerkers-burgerzaken ;
+    odrl:target ex:brp-velden ;
+    odrl:action [ rdf:value odrl:read ;
+        odrl:refinement ex:vw-doel-laadpalen , ex:vw-kanaal-spontaan , ex:vw-technisch-lezen ] ;
+    odrl:constraint ex:vw-aantal , ex:vw-opleiding , ex:vw-werktijd , ex:vw-geheimhouding .
+
+ex:regel-lezen-adhoc a odrl:Permission ;
+    odrl:uid ex:regel-lezen-adhoc ;
+    rdfs:label "BRP-velden lezen op verzoek"@nl , "Read BRP fields on request"@en ;
+    dct:description "Medewerkers Burgerzaken mogen de BRP-velden voor laadpalen op verzoek lezen."@nl ,
+                    "Civil Affairs employees may read the BRP fields for charging stations on request."@en ;
+    odrl:assignee ex:medewerkers-burgerzaken ;
+    odrl:target ex:brp-velden ;
+    odrl:action [ rdf:value odrl:read ;
+        odrl:refinement ex:vw-doel-laadpalen , ex:vw-kanaal-adhoc , ex:vw-technisch-adhoc ] ;
+    odrl:constraint ex:vw-aantal , ex:vw-geheimhouding .
+
+ex:regel-verbod-verspreiden a odrl:Prohibition ;
+    odrl:uid ex:regel-verbod-verspreiden ;
+    rdfs:label "Verbod op verspreiding"@nl , "Prohibition on distribution"@en ;
+    dct:description "De BRP-velden voor laadpalen mogen niet worden verspreid."@nl ,
+                    "The BRP fields for charging stations may not be distributed."@en ;
+    odrl:assignee ex:medewerkers-burgerzaken ;
+    odrl:target ex:brp-velden ;
+    odrl:action [ rdf:value odrl:use ;
+        odrl:refinement ex:vw-doel-handhaving , ex:vw-technisch-verbod ] .
+
+ex:plicht-vernietigen a odrl:Duty , dpv:OrganisationalMeasure ;
+    odrl:uid ex:plicht-vernietigen ;
+    rdfs:label "Gegevens vernietigen na afhandeling"@nl , "Destroy data after settling the application"@en ;
+    dct:description "Opgehaalde gegevens worden vernietigd zodra de aanvraag is afgehandeld."@nl ,
+                    "Retrieved data is destroyed once the application has been settled."@en ;
+    odrl:action odrl:delete ;
+    odrl:target ex:brp-velden ;
+    odrl:constraint ex:vw-vernietiging .
+
+ex:regel-lezen-v1 a odrl:Permission ;
+    odrl:uid ex:regel-lezen-v1 ;
+    rdfs:label "BRP-velden lezen (eerste versie)"@nl , "Read BRP fields (first version)"@en ;
+    odrl:assignee ex:medewerkers-burgerzaken ;
+    odrl:target ex:brp-velden ;
+    odrl:action odrl:read ;
+    odrl:constraint ex:vw-doel-laadpalen .
+
+# =============================================================================
+# Beleid met versies en geldigheid (regel 5)
+# =============================================================================
+
+ex:beleid-laadpalen a prov:Entity ;
+    dct:title "Toegangsbeleid laadpalen"@nl , "Access policy charging stations"@en .
+
+ex:beleid-laadpalen-v1 a odrl:Set ;
+    odrl:uid ex:beleid-laadpalen-v1 ;
+    prov:specializationOf ex:beleid-laadpalen ;
+    dct:title "Toegangsbeleid laadpalen — versie 1"@nl , "Access policy charging stations — version 1"@en ;
+    dct:description "Eerste vastgestelde versie van het toegangsbeleid."@nl ,
+                    "First adopted version of the access policy."@en ;
+    odrl:assigner <https://identifier.overheid.nl/tooi/id/gemeente/gm0363> ;
+    dct:issued "2025-06-01"^^xsd:date ;
+    schema:validFrom "2025-06-01"^^xsd:date ;
+    schema:validThrough "2026-02-01"^^xsd:date ;
+    odrl:permission ex:regel-lezen-v1 .
+
+ex:beleid-laadpalen-v2 a odrl:Set ;
+    odrl:uid ex:beleid-laadpalen-v2 ;
+    prov:specializationOf ex:beleid-laadpalen ;
+    prov:wasRevisionOf ex:beleid-laadpalen-v1 ;
+    dct:title "Toegangsbeleid laadpalen — versie 2"@nl , "Access policy charging stations — version 2"@en ;
+    dct:description "Medewerkers van Burgerzaken mogen de BRP-velden voor laadpalen lezen, maximaal tien keer per dag, mits opgeleid, binnen werktijd en met een geheimhoudingsverklaring. Verspreiding is verboden."@nl ,
+                    "Civil Affairs employees may read the BRP fields for charging stations, at most ten times per day, if trained, within working hours and with a signed confidentiality statement. Distribution is prohibited."@en ;
+    odrl:assigner <https://identifier.overheid.nl/tooi/id/gemeente/gm0363> ;
+    odrl:profile apnl:profiel-ap-nl ;
+    dct:issued "2026-02-01"^^xsd:date ;
+    schema:validFrom "2026-02-01"^^xsd:date ;
+    odrl:permission ex:regel-lezen , ex:regel-lezen-adhoc ;
+    odrl:prohibition ex:regel-verbod-verspreiden ;
+    odrl:obligation ex:plicht-vernietigen .
+
+ex:beleid-laadpalen-v3 a odrl:Set ;
+    odrl:uid ex:beleid-laadpalen-v3 ;
+    prov:specializationOf ex:beleid-laadpalen ;
+    prov:wasRevisionOf ex:beleid-laadpalen-v2 ;
+    dct:title "Toegangsbeleid laadpalen — versie 3 (concept)"@nl , "Access policy charging stations — version 3 (draft)"@en ;
+    dct:description "Conceptversie die per 1 januari 2027 ingaat; de voorwaarden zijn voorlopig gelijk aan versie 2."@nl ,
+                    "Draft version effective from 1 January 2027; conditions are provisionally identical to version 2."@en ;
+    odrl:assigner <https://identifier.overheid.nl/tooi/id/gemeente/gm0363> ;
+    dct:issued "2026-12-01"^^xsd:date ;
+    schema:validFrom "2027-01-01"^^xsd:date ;
+    odrl:permission ex:regel-lezen , ex:regel-lezen-adhoc ;
+    odrl:prohibition ex:regel-verbod-verspreiden ;
+    odrl:obligation ex:plicht-vernietigen .
+
+# =============================================================================
+# Aanbod, verzoek en overeenkomst met links tussen policies (regel 4)
+# =============================================================================
+
+ex:aanbod-laadpalen a odrl:Offer ;
+    odrl:uid ex:aanbod-laadpalen ;
+    dct:title "Aanbod: BRP-velden voor laadpalen"@nl , "Offer: BRP fields for charging stations"@en ;
+    dct:description "Aanbod van de gemeente Amsterdam om BRP-velden voor laadpalen te verstrekken aan geautoriseerde medewerkers."@nl ,
+                    "Offer by the municipality of Amsterdam to supply BRP fields for charging stations to authorised employees."@en ;
+    odrl:assigner <https://identifier.overheid.nl/tooi/id/gemeente/gm0363> ;
+    dct:issued "2026-02-01"^^xsd:date ;
+    odrl:permission ex:regel-lezen , ex:regel-lezen-adhoc ;
+    odrl:obligation ex:plicht-vernietigen .
+
+ex:verzoek-laadpalen a odrl:Request ;
+    odrl:uid ex:verzoek-laadpalen ;
+    dct:title "Verzoek: toegang tot BRP-velden voor laadpalen"@nl , "Request: access to BRP fields for charging stations"@en ;
+    dct:description "Verzoek van de afnemer om het aanbod te mogen aanvaarden."@nl ,
+                    "Request from the consumer to accept the offer."@en ;
+    dct:issued "2026-02-10"^^xsd:date ;
+    prov:wasDerivedFrom ex:aanbod-laadpalen .
+
+ex:overeenkomst-laadpalen a odrl:Agreement ;
+    odrl:uid ex:overeenkomst-laadpalen ;
+    dct:title "Overeenkomst: BRP-velden voor laadpalen"@nl , "Agreement: BRP fields for charging stations"@en ;
+    dct:description "Overeenkomst tussen de gemeente Amsterdam en de afnemer voor het gebruik van BRP-velden voor laadpalen."@nl ,
+                    "Agreement between the municipality of Amsterdam and the consumer for the use of BRP fields for charging stations."@en ;
+    odrl:assigner <https://identifier.overheid.nl/tooi/id/gemeente/gm0363> ;
+    odrl:assignee ex:afnemer-demo ;
+    dct:issued "2026-02-11"^^xsd:date ;
+    prov:wasDerivedFrom ex:aanbod-laadpalen , ex:verzoek-laadpalen ;
+    odrl:permission ex:regel-lezen , ex:regel-lezen-adhoc ;
+    odrl:obligation ex:plicht-vernietigen .
+
+ex:afnemer-demo a odrl:Party ;
+    rdfs:label "Afnemer Noord"@nl , "Consumer North"@en .

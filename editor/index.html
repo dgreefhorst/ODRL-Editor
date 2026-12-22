@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>ODRL editor — Visualisation Note</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css?v=32">
+</head>
+<body>
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="3.5" y="5.5" width="25" height="21" rx="2.5" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 11.5h8M8 16h12M8 20.5h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="23" cy="11" r="2.5" stroke="currentColor" stroke-width="1.4"/>
+      </svg>
+      <div class="brand-text">
+        <span class="app-name">ODRL editor</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="lang-switch" role="group" aria-label="Taal van de interface" data-i18n-aria="language_switch">
+        <button type="button" data-lang="nl" aria-pressed="true">NL</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+      <button type="button" class="btn icon-only" id="redo-btn" data-action="redo" title="Opnieuw uitvoeren (Ctrl/Cmd+Shift+Z)" aria-label="Opnieuw uitvoeren" data-i18n-title="redo_title" data-i18n-aria="redo_aria">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10.5 3.5 13.5 6.5l-3 3M13 6.5H6.5a3.5 3.5 0 1 1 0-7H7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 8 8)"/></svg>
+      </button>
+      <label class="btn" for="file-input" title="Open een of meerdere Turtle-bestanden" data-i18n-title="open_file_title">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 4.5h4l1.5 2h5.5v6.5h-11z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <span data-i18n="open_file">Open bestand</span>
+      </label>
+      <input type="file" id="file-input" accept=".ttl,.turtle,.trig,text/turtle" multiple hidden>
+      <button type="button" class="btn primary" id="export-btn" data-action="export" title="Download het project als Turtle-bestand" data-i18n-title="download_title">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7.5M5 7.5l3 3 3-3M3 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-i18n="download">Download</span>
+      </button>
+      <button type="button" class="btn inspector-toggle" id="inspector-toggle" data-action="toggle-inspector" aria-label="Toon of verberg eigenschappen" data-i18n-aria="toggle_properties" style="display:none">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="9" y="2.5" width="4.5" height="11" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 2.5h4M2.5 8h4M2.5 13.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <span data-i18n="properties">Eigenschappen</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="workbench">
+    <aside class="sidebar" aria-label="Project en beleid" data-i18n-aria="sidebar_aria">
+      <div class="project-block" id="project-block">
+        <div class="project-row">
+          <button type="button" class="btn ghost small project-new-btn" data-action="new-project"><span data-i18n="new_project">Nieuw project</span></button>
+          <span class="project-status" id="project-status"></span>
+        </div>
+        <div class="project-meta" id="project-meta"></div>
+      </div>
+
+      <div class="side-section policy-create-section">
+        <div class="policy-add-row">
+          <label class="sr-only" for="new-policy-type" data-i18n="policy_type_aria">Beleidssoort</label>
+          <select id="new-policy-type" class="side-select" aria-label="Beleidssoort" data-i18n-aria="policy_type_aria"></select>
+          <button type="button" class="btn ghost small policy-add-btn" data-action="new-policy" aria-label="Nieuwe policy aanmaken" title="Nieuwe policy aanmaken" data-i18n-aria="create_policy" data-i18n-title="create_policy">+</button>
+        </div>
+      </div>
+
+      <div class="side-section object-section">
+        <input id="object-search" class="object-search" type="search" placeholder="Zoek op label of IRI…" aria-label="Zoek object op label of IRI" data-i18n-placeholder="search_placeholder" data-i18n-aria="search_aria" autocomplete="off">
+        <div id="object-results" class="object-results"></div>
+      </div>
+
+      <div class="side-section policies-section">
+        <div class="policy-list" id="policy-list"></div>
+      </div>
+    </aside>
+
+    <main class="canvas">
+      <div class="canvas-bar">
+        <div class="tabs" role="tablist" aria-label="Weergave" data-i18n-aria="view">
+          <button type="button" class="tab" role="tab" id="tab-policy" data-tab="policy" aria-selected="true"><span data-i18n="tab_policy">Beleid</span></button>
+          <button type="button" class="tab" role="tab" id="tab-source" data-tab="source" aria-selected="false"><span data-i18n="tab_source">Bron</span></button>
+        </div>
+        <div class="canvas-note" id="canvas-note"></div>
+      </div>
+      <div class="canvas-body" id="canvas-body"></div>
+    </main>
+
+    <aside class="inspector" id="inspector" aria-label="Eigenschappen" data-i18n-aria="properties"></aside>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="datalists"></div>
+
+  <dialog id="unsaved-dialog" class="modal-dialog" aria-labelledby="unsaved-title">
+    <div class="modal-card">
+      <h2 id="unsaved-title" data-i18n="unsaved_title">Wijzigingen niet opgeslagen</h2>
+      <p id="unsaved-text"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn solid" data-modal-action="export"><span data-i18n="save_continue">Opslaan en doorgaan</span></button>
+        <button type="button" class="btn ghost" data-modal-action="discard"><span data-i18n="discard_continue">Doorgaan zonder opslaan</span></button>
+        <button type="button" class="btn ghost" data-modal-action="cancel"><span data-i18n="cancel">Annuleren</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="n3.min.js"></script>
+  <script src="core.js?v=32"></script>
+  <script src="render.js?v=32"></script>
+  <script src="actions.js?v=32"></script>
+</body>
+</html>
