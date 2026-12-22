@@ -140,6 +140,7 @@ code, .mono { font-family: var(--font-mono); }
 .topbar .btn:hover:not(:disabled) { background: oklch(0.3 0.03 195); }
 .topbar .btn.primary { background: var(--topbar-ink); color: var(--topbar); border-color: var(--topbar-ink); }
 .topbar .btn.primary:hover:not(:disabled) { background: oklch(0.91 0.02 80); }
+.topbar .btn[aria-pressed="true"] { background: oklch(0.3 0.03 195); }
 
 .btn.ghost { border-color: var(--line-strong); background: transparent; color: var(--ink); }
 .btn.ghost:hover:not(:disabled) { background: var(--paper-deep); border-color: var(--ink-soft); }
@@ -269,8 +270,6 @@ code, .mono { font-family: var(--font-mono); }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--primary); }
 .canvas-note { font-size: 12px; color: var(--muted); text-align: right; }
-.canvas-tools { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; justify-content: flex-end; }
-.canvas-tools .btn[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
 
 .canvas-body { flex: 1; min-height: 0; overflow-y: auto; }
 .doc-scroll { padding: var(--space-6) var(--space-5) 80px; }
@@ -800,6 +799,7 @@ body.drag-over::after {
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7.5M5 7.5l3 3 3-3M3 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span data-i18n="download">Download</span>
       </button>
+      <button type="button" class="btn" id="help-btn" data-action="toggle-help" aria-pressed="false" title="Toon de help" data-i18n-title="help_title"><span data-i18n="help">Help</span></button>
       <button type="button" class="btn inspector-toggle" id="inspector-toggle" data-action="toggle-inspector" aria-label="Toon of verberg eigenschappen" data-i18n-aria="toggle_properties" style="display:none">
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="9" y="2.5" width="4.5" height="11" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 2.5h4M2.5 8h4M2.5 13.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
         <span data-i18n="properties">Eigenschappen</span>
@@ -836,16 +836,6 @@ body.drag-over::after {
     </aside>
 
     <main class="canvas">
-      <div class="canvas-bar">
-        <div class="tabs" role="tablist" aria-label="Weergave" data-i18n-aria="view">
-          <button type="button" class="tab" role="tab" id="tab-policy" data-tab="policy" aria-selected="true"><span data-i18n="tab_policy">Beleid</span></button>
-        </div>
-        <div class="canvas-tools">
-          <div class="canvas-note" id="canvas-note"></div>
-          <button type="button" class="btn ghost small" id="source-btn" data-action="toggle-source" aria-pressed="false"><span data-i18n="tab_source">Bron</span></button>
-          <button type="button" class="btn ghost small" id="help-btn" data-action="toggle-help" aria-pressed="false"><span data-i18n="help">Help</span></button>
-        </div>
-      </div>
       <div class="canvas-body" id="canvas-body"></div>
     </main>
 
@@ -1232,7 +1222,7 @@ const STATIC_I18N = {
     sidebar_aria: 'Project en beleid', new_project: 'Nieuw project',
     policy_type_aria: 'Beleidssoort', create_policy: 'Nieuwe policy aanmaken',
     search_placeholder: 'Zoek op label of IRI…', search_aria: 'Zoek object op label of IRI',
-    view: 'Weergave', tab_policy: 'Beleid', tab_source: 'Bron', help: 'Help',
+    view: 'Weergave', tab_policy: 'Beleid', tab_source: 'Bron', help: 'Help', help_title: 'Toon de help',
     unsaved_title: 'Wijzigingen niet opgeslagen',
     save_continue: 'Opslaan en doorgaan', discard_continue: 'Doorgaan zonder opslaan', cancel: 'Annuleren'
   },
@@ -1245,7 +1235,7 @@ const STATIC_I18N = {
     sidebar_aria: 'Project and Policies', new_project: 'New project',
     policy_type_aria: 'Policy type', create_policy: 'New Policy',
     search_placeholder: 'Search by label or IRI…', search_aria: 'Search object by label or IRI',
-    view: 'View', tab_policy: 'Policy', tab_source: 'Source', help: 'Help',
+    view: 'View', tab_policy: 'Policy', tab_source: 'Source', help: 'Help', help_title: 'Show help',
     unsaved_title: 'Unsaved changes',
     save_continue: 'Save and continue', discard_continue: 'Continue without saving', cancel: 'Cancel'
   }
@@ -3086,22 +3076,10 @@ function renderObjectIssuesSection(node) {
 }
 
 function renderTabs() {
-  document.querySelectorAll('.tab[data-tab]').forEach(tab => {
-    tab.setAttribute('aria-selected', String(tab.dataset.tab === state.tab));
-  });
-  const sourceBtn = document.getElementById('source-btn');
-  if (sourceBtn) sourceBtn.setAttribute('aria-pressed', String(state.tab === 'source'));
   const helpBtn = document.getElementById('help-btn');
   if (helpBtn) helpBtn.setAttribute('aria-pressed', String(state.tab === 'help'));
   const note = document.getElementById('canvas-note');
-  if (note) {
-    const notes = {
-      policy: '',
-      source: T('Turtle-bron van de geladen graaf', 'Turtle source of the loaded graph'),
-      help: ''
-    };
-    note.textContent = notes[state.tab] || '';
-  }
+  if (note) note.textContent = state.tab === 'source' ? T('Turtle-bron van de geladen graaf', 'Turtle source of the loaded graph') : '';
 }
 
 /* ---------- Sidebar ---------- */

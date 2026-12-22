@@ -358,7 +358,7 @@ const STATIC_I18N = {
     sidebar_aria: 'Project en beleid', new_project: 'Nieuw project',
     policy_type_aria: 'Beleidssoort', create_policy: 'Nieuwe policy aanmaken',
     search_placeholder: 'Zoek op label of IRI…', search_aria: 'Zoek object op label of IRI',
-    view: 'Weergave', tab_policy: 'Beleid', tab_source: 'Bron', help: 'Help',
+    view: 'Weergave', tab_policy: 'Beleid', tab_source: 'Bron', help: 'Help', help_title: 'Toon de help',
     unsaved_title: 'Wijzigingen niet opgeslagen',
     save_continue: 'Opslaan en doorgaan', discard_continue: 'Doorgaan zonder opslaan', cancel: 'Annuleren'
   },
@@ -371,7 +371,7 @@ const STATIC_I18N = {
     sidebar_aria: 'Project and Policies', new_project: 'New project',
     policy_type_aria: 'Policy type', create_policy: 'New Policy',
     search_placeholder: 'Search by label or IRI…', search_aria: 'Search object by label or IRI',
-    view: 'View', tab_policy: 'Policy', tab_source: 'Source', help: 'Help',
+    view: 'View', tab_policy: 'Policy', tab_source: 'Source', help: 'Help', help_title: 'Show help',
     unsaved_title: 'Unsaved changes',
     save_continue: 'Save and continue', discard_continue: 'Continue without saving', cancel: 'Cancel'
   }

@@ -166,22 +166,10 @@ function renderObjectIssuesSection(node) {
 }
 
 function renderTabs() {
-  document.querySelectorAll('.tab[data-tab]').forEach(tab => {
-    tab.setAttribute('aria-selected', String(tab.dataset.tab === state.tab));
-  });
-  const sourceBtn = document.getElementById('source-btn');
-  if (sourceBtn) sourceBtn.setAttribute('aria-pressed', String(state.tab === 'source'));
   const helpBtn = document.getElementById('help-btn');
   if (helpBtn) helpBtn.setAttribute('aria-pressed', String(state.tab === 'help'));
   const note = document.getElementById('canvas-note');
-  if (note) {
-    const notes = {
-      policy: '',
-      source: T('Turtle-bron van de geladen graaf', 'Turtle source of the loaded graph'),
-      help: ''
-    };
-    note.textContent = notes[state.tab] || '';
-  }
+  if (note) note.textContent = state.tab === 'source' ? T('Turtle-bron van de geladen graaf', 'Turtle source of the loaded graph') : '';
 }
 
 /* ---------- Sidebar ---------- */

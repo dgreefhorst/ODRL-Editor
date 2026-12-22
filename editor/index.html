@@ -37,6 +37,7 @@
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v7.5M5 7.5l3 3 3-3M3 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span data-i18n="download">Download</span>
       </button>
+      <button type="button" class="btn" id="help-btn" data-action="toggle-help" aria-pressed="false" title="Toon de help" data-i18n-title="help_title"><span data-i18n="help">Help</span></button>
       <button type="button" class="btn inspector-toggle" id="inspector-toggle" data-action="toggle-inspector" aria-label="Toon of verberg eigenschappen" data-i18n-aria="toggle_properties" style="display:none">
         <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="9" y="2.5" width="4.5" height="11" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 2.5h4M2.5 8h4M2.5 13.5h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
         <span data-i18n="properties">Eigenschappen</span>
@@ -73,16 +74,6 @@
     </aside>
 
     <main class="canvas">
-      <div class="canvas-bar">
-        <div class="tabs" role="tablist" aria-label="Weergave" data-i18n-aria="view">
-          <button type="button" class="tab" role="tab" id="tab-policy" data-tab="policy" aria-selected="true"><span data-i18n="tab_policy">Beleid</span></button>
-        </div>
-        <div class="canvas-tools">
-          <div class="canvas-note" id="canvas-note"></div>
-          <button type="button" class="btn ghost small" id="source-btn" data-action="toggle-source" aria-pressed="false"><span data-i18n="tab_source">Bron</span></button>
-          <button type="button" class="btn ghost small" id="help-btn" data-action="toggle-help" aria-pressed="false"><span data-i18n="help">Help</span></button>
-        </div>
-      </div>
       <div class="canvas-body" id="canvas-body"></div>
     </main>
 
