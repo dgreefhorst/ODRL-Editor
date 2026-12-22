@@ -32,8 +32,5 @@ html = html.replace(
   () => `  <script>\n${n3}\n</script>\n  <script>${bundle}</script>`
 );
 
-for (const target of [path.join(rootDir, 'index.html'), path.join(rootDir, 'docs', 'index.html')]) {
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, html, 'utf8');
-}
-console.log('Built index.html and docs/index.html from editor/');
+fs.writeFileSync(path.join(rootDir, 'index.html'), html, 'utf8');
+console.log('Built index.html from editor/');
