@@ -75,18 +75,15 @@ function handleTripleEdit(el) {
   const subject = termFromSelection(row.dataset.subject);
   const target = findOutgoingQuad(subject, row.dataset.oldPred, row.dataset.oldType, row.dataset.oldValue, row.dataset.oldLang || '', row.dataset.oldDt || '');
   if (!subject || !target) { showToast(T('Eigenschap niet gevonden.', 'Property not found.')); renderAll(); return; }
-  const predInput = row.querySelector('[data-role="pred"]');
-  const typeSel = row.querySelector('[data-role="type"]');
   const valueInput = row.querySelector('[data-role="value"]');
   const langInput = row.querySelector('[data-role="lang"]');
-  const predStr = predInput ? predInput.value.trim() : '';
-  const predIri = predStr ? resolveIri(predStr) : '';
+  const predIri = row.dataset.oldPred || '';
   if (!predIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(predIri)) {
     showToast(T('Gebruik een geldige absolute predicaat-IRI.', 'Use a valid absolute predicate IRI.'));
     renderAll();
     return;
   }
-  const newType = typeSel ? typeSel.value : row.dataset.oldType;
+  const newType = row.dataset.oldType;
   state.rawOpen.add(selectKey(subject));
   if (newType === 'blank') {
     mutate(() => {
@@ -119,9 +116,8 @@ function handleEdit(el) {
   const edit = el.dataset.edit;
   if (!edit) return;
   const key = el.dataset.key || null;
-  if (edit === 'group-dim') {
-    const dim = el.dataset.dim;
-    if (el.checked) state.groupingDims.add(dim); else state.groupingDims.delete(dim);
+  if (edit === 'grouping-dim') {
+    state.groupingDims = new Set(el.value ? [el.value] : []);
     state.expanded.clear();
     renderAll();
     restoreFocus(key);
@@ -157,6 +153,13 @@ function handleEdit(el) {
     }
     case 'iri-single': {
       mutate(() => setSingleNode(node, nn(predIri), el.value), { focusKey: key });
+      mutated = true;
+      break;
+    }
+    case 'literal-single': {
+      const dt = el.dataset.datatype || '';
+      const mode = lang ? 'lang' : 'plain';
+      mutate(() => setFormLiteralValue(node, predIri, el.value, lang, dt, mode), { focusKey: key });
       mutated = true;
       break;
     }
@@ -287,9 +290,32 @@ async function guardDocumentReplacement(actionLabel) {
   return choice === 'discard';
 }
 
-function resetToNewProject() {
+function normalizePrefixName(raw) {
+  let s = String(raw || '').trim();
+  if (s.endsWith(':')) s = s.slice(0, -1).trim();
+  if (!/^[A-Za-z][A-Za-z0-9._-]*$/.test(s)) return null;
+  if (s.endsWith('.')) return null;
+  return s;
+}
+
+function normalizeProjectPrefix(raw) {
+  let s = String(raw || '').trim();
+  if (!s || /\s/.test(s)) return null;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s)) return null;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) {
+    try { new URL(s); } catch (err) { return null; }
+  }
+  if (!/[\/#:]$/.test(s)) s += '/';
+  return s;
+}
+
+function resetToNewProject(prefix, prefixName) {
   state.store = new N3.Store();
   state.prefixes = Object.assign({}, COMMON_PREFIXES);
+  state.projectPrefix = prefix || null;
+  state.projectPrefixName = prefixName || null;
+  if (prefix && prefixName) state.prefixes[prefixName] = prefix;
+  state.projectActive = true;
   state.undo = [];
   state.redo = [];
   state.sourceText = '';
@@ -301,23 +327,117 @@ function resetToNewProject() {
   state.checksCache = null;
   state.activePolicyIri = null;
   state.selectedIri = null;
+  state.tab = 'policy';
   state.projectFiles = [];
   resetViewStateForGraph();
   markDocumentClean();
   ensureSelections();
 }
 
+function askProjectPrefix(options) {
+  const o = options || {};
+  const editing = o.mode === 'edit';
+  return new Promise(resolve => {
+    const dlg = document.getElementById('new-project-dialog');
+    const form = document.getElementById('new-project-form');
+    const nameInput = document.getElementById('new-project-prefix-name');
+    const input = document.getElementById('new-project-prefix');
+    const nameErrorEl = document.getElementById('new-project-prefix-name-error');
+    const errorEl = document.getElementById('new-project-prefix-error');
+    const titleEl = document.getElementById('new-project-title');
+    const textEl = document.getElementById('new-project-dialog-text');
+    const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+    const cancelBtn = form ? form.querySelector('[data-new-project-cancel]') : null;
+    if (!dlg || !form || !nameInput || !input) { resolve(null); return; }
+    applyStaticTranslations();
+    if (titleEl) titleEl.textContent = T(editing ? STATIC_I18N.nl.project_settings_dialog_title : STATIC_I18N.nl.new_project_dialog_title, editing ? STATIC_I18N.en.project_settings_dialog_title : STATIC_I18N.en.new_project_dialog_title);
+    if (textEl) textEl.textContent = T(editing ? STATIC_I18N.nl.project_settings_dialog_text : STATIC_I18N.nl.new_project_dialog_text, editing ? STATIC_I18N.en.project_settings_dialog_text : STATIC_I18N.en.new_project_dialog_text);
+    if (submitBtn) submitBtn.textContent = T(editing ? STATIC_I18N.nl.save : STATIC_I18N.nl.create, editing ? STATIC_I18N.en.save : STATIC_I18N.en.create);
+    nameInput.value = o.name !== undefined ? o.name : (state.projectPrefixName || 'ex');
+    input.value = o.prefix !== undefined ? o.prefix : (state.projectPrefix || '');
+    if (nameErrorEl) { nameErrorEl.hidden = true; nameErrorEl.textContent = ''; }
+    if (errorEl) { errorEl.hidden = true; errorEl.textContent = ''; }
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      form.removeEventListener('submit', onSubmit);
+      nameInput.removeEventListener('input', onNameInput);
+      input.removeEventListener('input', onInput);
+      if (cancelBtn) cancelBtn.removeEventListener('click', onCancel);
+      dlg.removeEventListener('cancel', onCancel);
+      dlg.removeEventListener('click', onBackdrop);
+      if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+      else dlg.removeAttribute('open');
+      resolve(value);
+    };
+    const setError = (el, text) => {
+      if (!el) return;
+      el.textContent = text || '';
+      el.hidden = !text;
+    };
+    const onSubmit = (e) => {
+      e.preventDefault();
+      const prefixName = normalizePrefixName(nameInput.value);
+      const prefix = normalizeProjectPrefix(input.value);
+      let nameMsg = '';
+      let prefixMsg = '';
+      if (!prefixName) nameMsg = T(STATIC_I18N.nl.new_project_prefix_name_invalid, STATIC_I18N.en.new_project_prefix_name_invalid);
+      if (!prefix) prefixMsg = T(STATIC_I18N.nl.new_project_prefix_invalid, STATIC_I18N.en.new_project_prefix_invalid);
+      if (!nameMsg && !prefixMsg && COMMON_PREFIXES[prefixName] && COMMON_PREFIXES[prefixName] !== prefix) {
+        nameMsg = T(STATIC_I18N.nl.new_project_prefix_name_reserved, STATIC_I18N.en.new_project_prefix_name_reserved);
+      }
+      setError(nameErrorEl, nameMsg);
+      setError(errorEl, prefixMsg);
+      if (nameMsg) { nameInput.focus(); nameInput.select(); return; }
+      if (prefixMsg) { input.focus(); input.select(); return; }
+      finish({ name: prefixName, prefix });
+    };
+    const onNameInput = () => setError(nameErrorEl, '');
+    const onInput = () => setError(errorEl, '');
+    const onCancel = (e) => { if (e) e.preventDefault(); finish(null); };
+    const onBackdrop = (e) => { if (e.target === dlg) finish(null); };
+    form.addEventListener('submit', onSubmit);
+    nameInput.addEventListener('input', onNameInput);
+    input.addEventListener('input', onInput);
+    if (cancelBtn) cancelBtn.addEventListener('click', onCancel);
+    dlg.addEventListener('cancel', onCancel);
+    dlg.addEventListener('click', onBackdrop);
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+    nameInput.focus();
+    nameInput.select();
+  });
+}
+
 async function startNewProject() {
   const proceed = await guardDocumentReplacement(T('een nieuw project start', 'start a new project'));
   if (!proceed) return;
-  resetToNewProject();
+  const settings = await askProjectPrefix();
+  if (!settings) return;
+  resetToNewProject(settings.prefix, settings.name);
   renderAll();
   showToast(T('Nieuw project gestart.', 'New project started.'));
 }
 
+async function editProjectPrefix() {
+  if (!state.projectActive) return;
+  const oldName = state.projectPrefixName || '';
+  const oldPrefix = state.projectPrefix || projectIriBase();
+  const settings = await askProjectPrefix({ mode: 'edit', name: oldName, prefix: oldPrefix });
+  if (!settings) return;
+  if (settings.name === oldName && settings.prefix === oldPrefix) return;
+  if (oldName && state.prefixes[oldName] === state.projectPrefix) delete state.prefixes[oldName];
+  state.projectPrefixName = settings.name;
+  state.projectPrefix = settings.prefix;
+  state.prefixes[settings.name] = settings.prefix;
+  renderAll();
+  showToast(T('Projectinstellingen opgeslagen.', 'Project settings saved.'));
+}
+
 function createNewPolicyDocument() {
   const info = newPolicyTypeInfo(state.newPolicyType || 'set');
-  const ns = state.prefixes.ex || 'https://voorbeeld.overheid.nl/odrl/';
+  const ns = projectIriBase();
   const slug = { set: 'beleid', offer: 'aanbod', agreement: 'overeenkomst', request: 'verzoek' }[info.key] || 'beleid';
   let n = 1;
   let iri = ns + slug + '-' + n;
@@ -331,6 +451,7 @@ function createNewPolicyDocument() {
     addQuad(node, DCT_ISSUED, lit(todayIso(), XSD.date));
     addQuad(node, SCHEMA_VALID_FROM, lit(todayIso(), XSD.date));
     state.tab = 'policy';
+    state.readObjectIri = null;
     state.resetCanvasScroll = true;
   }, { policy: node.value, select: node.value, toast: T(info.docName + ' toegevoegd aan project.', info.docName + ' added to the project.') });
 }
@@ -368,13 +489,20 @@ async function handleSelectedFiles(files, inputEl) {
     if (inputEl) inputEl.value = '';
     const addedNames = fileList.map(f => f.name);
     const single = fileList.length === 1;
+    const derivedPrefix = projectPrefixFromQuads(quads);
     mutate(() => {
       for (const qd of quads) state.store.addQuad(qd);
       state.prefixes = Object.assign({}, state.prefixes, prefixes);
+      if (derivedPrefix) {
+        state.projectPrefix = derivedPrefix;
+        state.projectPrefixName = assignProjectPrefixName(derivedPrefix, state.prefixes);
+      }
+      state.projectActive = true;
       for (const name of addedNames) if (!state.projectFiles.includes(name)) state.projectFiles.push(name);
       state.parseError = null;
       state.sourceVersion = -1;
-      for (const d of getDimensions()) state.groupingDims.add(d.iri);
+      state.readObjectIri = null;
+      state.groupingDims = new Set();
       state.tab = 'policy';
       state.resetCanvasScroll = true;
       if (!state.activePolicyIri) state.activePolicyIri = pickDefaultPolicy();
@@ -396,6 +524,12 @@ function applySourceText(text) {
     state.redo = [];
     state.store = new N3.Store(quads);
     state.prefixes = mergePrefixes(prefixes);
+    const derivedPrefix = projectPrefixFromQuads(quads);
+    if (derivedPrefix) {
+      state.projectPrefix = derivedPrefix;
+      state.projectPrefixName = assignProjectPrefixName(derivedPrefix, state.prefixes);
+    }
+    state.projectActive = true;
     state.sourceText = text;
     state.sourceDirty = false;
     state.sourceError = null;
@@ -419,6 +553,97 @@ function applySourceText(text) {
     state.sourceError = T('Turtle kon niet worden gelezen: ' + (err && err.message ? err.message : String(err)), 'Turtle could not be read: ' + (err && err.message ? err.message : String(err)));
     renderAll();
   });
+}
+
+function applyBlankTurtleText() {
+  const nodeKey = state.blankTurtleNode;
+  const node = nodeKey ? termFromSelection(nodeKey) : null;
+  if (!node || !isBlank(node)) return;
+  const ta = document.getElementById('blank-turtle-editor');
+  const text = ta ? ta.value : (state.blankTurtleText || '');
+  const oldQuads = blankNodeSubgraphQuads(node);
+  const wasSelectedBlank = state.selectedIri === nodeKey;
+  const prefix = '_:bn' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+  parseTurtle(text, { blankNodePrefix: prefix }).then(({ quads, prefixes }) => {
+    mutate(() => {
+      for (const qd of oldQuads) state.store.removeQuad(qd);
+      for (const qd of quads) state.store.addQuad(qd);
+      state.prefixes = mergePrefixes(Object.assign({}, state.prefixes, prefixes));
+    }, { select: wasSelectedBlank ? null : state.selectedIri, toast: T('Turtle van anoniem object toegepast.', 'Turtle of blank object applied.') });
+    state.blankTurtleNode = null;
+    state.blankTurtleText = '';
+    state.blankTurtleError = null;
+    if (wasSelectedBlank) { ensureSelections(); closeInspector(); }
+    renderAll();
+  }).catch(err => {
+    state.blankTurtleError = T('Turtle kon niet worden gelezen: ' + (err && err.message ? err.message : String(err)), 'Turtle could not be read: ' + (err && err.message ? err.message : String(err)));
+    renderAll();
+  });
+}
+
+function deleteReferenceFromRow(actionEl) {
+  const row = actionEl.closest('.ref-row');
+  if (!row) return;
+  const subject = termFromSelection(row.dataset.subject);
+  const obj = termFromSelection(row.dataset.object);
+  const pred = row.dataset.pred ? nn(row.dataset.pred) : null;
+  if (!subject || !obj || !pred) return;
+  mutate(() => {
+    removeQuad(subject, pred, obj);
+    cleanupUnreferencedBlanks();
+  }, { select: state.selectedIri, toast: T('Verwijzing verwijderd.', 'Reference removed.') });
+}
+
+function addPolicyRelation(actionEl) {
+  const box = actionEl.closest('.ref-add');
+  if (!box) return;
+  const from = termFromSelection(box.dataset.node);
+  const valInput = box.querySelector('[data-role="add-rel-value"]');
+  const valStr = valInput ? valInput.value.trim() : '';
+  const iri = valStr ? resolveIri(valStr) : '';
+  if (!from || !iri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(iri)) {
+    showToast(T('Gebruik een geldige absolute IRI voor de andere policy.', 'Use a valid absolute IRI for the other Policy.'));
+    return;
+  }
+  if (hasQuad(from, PROV_DERIVED, nn(iri))) {
+    showToast(T('Deze beleidsrelatie bestaat al.', 'This Policy relation already exists.'));
+    return;
+  }
+  mutate(() => {
+    addQuad(from, PROV_DERIVED, nn(iri));
+  }, { select: state.selectedIri, toast: T('Beleidsrelatie toegevoegd.', 'Policy relation added.') });
+}
+
+function addReferenceFromForm(actionEl) {
+  const box = actionEl.closest('.ref-add');
+  if (!box) return;
+  const subject = termFromSelection(box.dataset.node);
+  const predInput = box.querySelector('[data-role="add-ref-pred"]');
+  const valInput = box.querySelector('[data-role="add-ref-value"]');
+  const predStr = predInput ? predInput.value.trim() : '';
+  const valStr = valInput ? valInput.value.trim() : '';
+  let predIri = predStr ? resolveIri(predStr) : '';
+  if (predStr && (!predIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(predIri))) {
+    const wanted = predStr.toLowerCase();
+    const match = allPredicatesForDatalist().find(p => propertyLabel(p).toLowerCase() === wanted || compactIri(p.value).toLowerCase() === wanted);
+    if (match) predIri = match.value;
+  }
+  if (!subject || !predIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(predIri)) {
+    showToast(T('Gebruik een geldige absolute predicaat-IRI.', 'Use a valid absolute predicate IRI.'));
+    return;
+  }
+  const objIri = valStr ? resolveIri(valStr) : '';
+  if (!objIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(objIri)) {
+    showToast(T('Gebruik een geldige absolute IRI voor het andere object.', 'Use a valid absolute IRI for the other object.'));
+    return;
+  }
+  if (hasQuad(subject, nn(predIri), nn(objIri))) {
+    showToast(T('Deze verwijzing bestaat al.', 'This reference already exists.'));
+    return;
+  }
+  mutate(() => {
+    addQuad(subject, nn(predIri), nn(objIri));
+  }, { select: state.selectedIri, toast: T('Verwijzing toegevoegd.', 'Reference added.') });
 }
 
 function addTripleFromForm(actionEl) {
@@ -470,6 +695,7 @@ function deleteSelectedNode(actionEl) {
   const term = termFromSelection(key);
   if (!term) return;
   const wasActive = state.activePolicyIri === key;
+  if (state.readObjectIri === key) state.readObjectIri = null;
   state.rawOpen.delete(key);
   mutate(() => {
     deleteTermGraph(term);
@@ -477,22 +703,29 @@ function deleteSelectedNode(actionEl) {
   }, { select: null, toast: T('Object verwijderd. Ongedaan maken kan met Ctrl/Cmd+Z.', 'Object deleted. Undo is available with Ctrl/Cmd+Z.') });
 }
 
-function renameSelectedNode(actionEl) {
-  const oldKey = actionEl.dataset.node;
+function renameNodeFromInput(input) {
+  const oldKey = input.dataset.renameInput;
   if (!oldKey || oldKey.startsWith('_:')) return;
-  const form = actionEl.closest('.rename-form');
-  const input = form ? form.querySelector('input') : null;
-  const newRaw = input ? input.value.trim() : '';
+  const draft = state.createDraft && state.createDraft.iri === oldKey ? state.createDraft : null;
+  const newRaw = input.value.trim();
+  if (draft && !newRaw) {
+    draft.autoIri = true;
+    renderAll();
+    return;
+  }
   const newIri = resolveIri(newRaw);
   if (!newIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(newIri)) {
     showToast(T('Gebruik een geldige absolute IRI.', 'Use a valid absolute IRI.'));
+    renderAll();
     return;
   }
   if (newIri === oldKey) { renderAll(); return; }
   if (nodeExists(newIri)) {
     showToast(T('Deze IRI bestaat al; kies een unieke IRI.', 'This IRI already exists; choose a unique IRI.'));
+    renderAll();
     return;
   }
+  if (draft) { draft.iri = newIri; draft.autoIri = false; }
   const wasActive = state.activePolicyIri === oldKey;
   mutate(() => {
     renameNodeGraph(oldKey, newIri);
@@ -501,6 +734,17 @@ function renameSelectedNode(actionEl) {
     select: newIri,
     toast: T('IRI gewijzigd.', 'IRI changed.')
   });
+}
+
+function renameSelectedNode(actionEl) {
+  const oldKey = actionEl.dataset.node;
+  if (!oldKey || oldKey.startsWith('_:')) return;
+  const form = actionEl.closest('.rename-form');
+  const input = form ? form.querySelector('input') : null;
+  if (input) {
+    input.dataset.renameInput = oldKey;
+    renameNodeFromInput(input);
+  }
 }
 
 async function downloadTurtle() {
@@ -545,6 +789,289 @@ function resetSource() {
   ensureSourceText(true);
 }
 
+function createDraftSlug(typeIri) {
+  if (typeIri === ODRL.Set.value) return 'nieuwe-regelset';
+  if (typeIri === ODRL.Offer.value) return 'nieuw-aanbod';
+  if (typeIri === ODRL.Agreement.value) return 'nieuwe-overeenkomst';
+  if (typeIri === ODRL.Request.value) return 'nieuw-verzoek';
+  if (typeIri === ODRL.Party.value || typeIri === ODRL.PartyCollection.value) return 'nieuwe-partij';
+  if (typeIri === ODRL.Asset.value || typeIri === ODRL.AssetCollection.value) return 'nieuwe-asset';
+  if (typeIri === ODRL.Action.value) return 'nieuwe-actie';
+  if (typeIri === ODRL.LeftOperand.value) return 'nieuwe-linker-operand';
+  if (typeIri === ODRL.Operator.value) return 'nieuwe-operator';
+  if (typeIri === ODRL.Profile.value) return 'nieuw-profiel';
+  if (typeIri === SKOS_CONCEPT.value) return 'nieuw-begrip';
+  return 'nieuw-object';
+}
+
+function slugFromLabel(text) {
+  return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'object';
+}
+
+function mintCreateIri(baseIri, slug, ignoreIri) {
+  const ns = nsOf(baseIri);
+  let i = 1;
+  while (i < 100000) {
+    const cand = ns + slug + '-' + i;
+    if (cand !== ignoreIri && !nodeExists(cand)) return cand;
+    i++;
+  }
+  return ns + slug + '-' + Date.now();
+}
+
+function showCreateNodeDialog(opts) {
+  const o = typeof opts === 'string' ? { defaultType: opts } : (opts || {});
+  return new Promise(resolve => {
+    const dlg = document.getElementById('inspector-dialog');
+    if (!dlg) { resolve(null); return; }
+    const parentDraft = state.createDraft || null;
+    const fallbackType = o.defaultType || (o.allowedTypes && o.allowedTypes[0] ? o.allowedTypes[0].value : '') || ODRL.Party.value;
+    const base = o.baseIri || state.projectPrefix || (state.activePolicyIri || '') || projectIriBase();
+    const iri = mintCreateIri(base, createDraftSlug(fallbackType), null);
+    const beforeQuads = snapshotQuads();
+    const before = {
+      undo: state.undo.slice(),
+      redo: state.redo.slice(),
+      activePolicyIri: state.activePolicyIri,
+      selectedIri: state.selectedIri,
+      readObjectIri: state.readObjectIri,
+      tab: state.tab,
+      expanded: new Set(state.expanded),
+      rawOpen: new Set(state.rawOpen)
+    };
+    const node = nn(iri);
+    addQuad(node, RDF_TYPE, nn(fallbackType));
+    if (isPolicyNode(node)) {
+      addQuad(node, ODRL.uid, node);
+      addQuad(node, SCHEMA_VALID_FROM, lit(todayIso(), XSD.date));
+    }
+    state.createDraft = {
+      iri, title: o.title || T('Nieuw object', 'New object'),
+      resolve, before, beforeQuads, autoIri: true, parentDraft, baseIri: o.baseIri || ''
+    };
+    state.selectedIri = iri;
+    state.resetInspectorScroll = true;
+    touchGraph();
+    renderAll();
+    if (!dlg.open) {
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', '');
+    }
+    const first = dlg.querySelector('#inspector [data-edit="label"]');
+    if (first) first.focus();
+  });
+}
+
+function confirmCreateDraft() {
+  const draft = state.createDraft;
+  if (!draft) return;
+  let node = nn(draft.iri);
+  let hasLabel = false;
+  for (const p of [SKOS_PREF, RDFS_LABEL, DCT_TITLE]) {
+    for (const l of literalsFor(node, p)) {
+      if (l && l.value && String(l.value).trim()) { hasLabel = true; break; }
+    }
+    if (hasLabel) break;
+  }
+  if (!hasLabel) {
+    showToast(T('Vul een naam in.', 'Enter a name.'));
+    const first = document.querySelector('#inspector [data-edit="label"]');
+    if (first) first.focus();
+    return;
+  }
+  let finalIri = draft.iri;
+  if (draft.autoIri) {
+    const dataLabel = getLabelInData(node, state.lang);
+    const base = draft.baseIri || state.projectPrefix || (state.activePolicyIri || '') || projectIriBase();
+    const newIri = mintCreateIri(base, slugFromLabel(dataLabel ? dataLabel.value : ''), draft.iri);
+    if (newIri !== draft.iri) {
+      renameNodeGraph(draft.iri, newIri);
+      finalIri = newIri;
+      state.selectedIri = newIri;
+    }
+  }
+  node = nn(finalIri);
+  if (isPolicyNode(node) && !objectFirst(node, ODRL.uid)) addQuad(node, ODRL.uid, node);
+  const parent = draft.parentDraft || null;
+  if (parent) {
+    state.createDraft = parent;
+    state.selectedIri = parent.iri;
+    draft.resolve({ iri: finalIri, type: ((policyTypeOf(node) || typesOf(node).find(isNamed) || {}).value) || '' });
+    renderAll();
+    return;
+  }
+  state.undo = draft.before.undo.slice();
+  state.redo = draft.before.redo.slice();
+  state.undo.push(draft.beforeQuads);
+  if (state.undo.length > 60) state.undo.shift();
+  state.createDraft = null;
+  touchGraph();
+  closeInspectorDialogOnly();
+  draft.resolve({ iri: finalIri, type: ((policyTypeOf(node) || typesOf(node).find(isNamed) || {}).value) || '' });
+  renderAll();
+}
+
+function cancelCreateDraft() {
+  const draft = state.createDraft;
+  if (!draft) return;
+  const b = draft.before;
+  state.createDraft = null;
+  state.store = new N3.Store(draft.beforeQuads);
+  state.undo = b.undo.slice();
+  state.redo = b.redo.slice();
+  state.activePolicyIri = b.activePolicyIri;
+  state.selectedIri = b.selectedIri;
+  state.readObjectIri = b.readObjectIri;
+  state.tab = b.tab;
+  state.expanded = b.expanded;
+  state.rawOpen = b.rawOpen;
+  touchGraph();
+  const parent = draft.parentDraft || null;
+  if (parent) {
+    state.createDraft = parent;
+    state.selectedIri = parent.iri;
+    draft.resolve(null);
+    renderAll();
+    return;
+  }
+  closeInspectorDialogOnly();
+  draft.resolve(null);
+  renderAll();
+}
+
+function inferReferenceType(predIri, role) {
+  if (role === 'add-rel-value') return ODRL.Set;
+  if (!predIri) return null;
+  const map = [
+    [ODRL.assigner.value, ODRL.Party], [ODRL.assignee.value, ODRL.Party],
+    [ODRL.target.value, ODRL.Asset], [ODRL.action.value, ODRL.Action],
+    [ODRL.leftOperand.value, ODRL.LeftOperand], [ODRL.operator.value, ODRL.Operator],
+    [ODRL.profile.value, ODRL.Profile], [PROV_SPECIALIZATION.value, PROV_ENTITY],
+    [PROV_REVISION.value, PROV_ENTITY], [PROV_DERIVED.value, ODRL.Set]
+  ];
+  const hit = map.find(([iri]) => iri === predIri);
+  return hit ? hit[1] : null;
+}
+
+function clearReferenceField(actionEl) {
+  const row = actionEl.closest('.ref-input-row') || actionEl.closest('.field');
+  const sel = row ? row.querySelector('select') : null;
+  if (!sel) return;
+  const subject = termFromSelection(sel.dataset.node);
+  const predIri = sel.dataset.pred;
+  if (!subject || !predIri) return;
+  mutate(() => {
+    removeQuad(subject, nn(predIri), null);
+    cleanupUnreferencedBlanks();
+  }, { select: state.selectedIri, toast: T('Verwijzing verwijderd.', 'Reference removed.') });
+}
+
+async function createSidebarObject() {
+  const cat = sidebarCategory(state.sidebarView);
+  if (!cat || !cat.creatable) return;
+  const defaultType = cat.policy ? cat.policyType : (cat.defaultType || (cat.types && cat.types[0]) || null);
+  const res = await showCreateNodeDialog({
+    defaultType: defaultType ? defaultType.value : '',
+    title: T(cat.createLabel.nl, cat.createLabel.en)
+  });
+  if (!res) return;
+  const iri = res.iri;
+  const nodeTerm = nn(iri);
+  const isPolicy = isPolicyNode(nodeTerm);
+  state.selectedIri = iri;
+  if (isPolicy) {
+    state.readObjectIri = null;
+    state.activePolicyIri = iri;
+    state.tab = 'policy';
+    state.resetCanvasScroll = true;
+    state.expanded.clear();
+    state.rawOpen.clear();
+  } else {
+    state.readObjectIri = iri;
+    state.tab = 'policy';
+    state.resetCanvasScroll = true;
+  }
+  renderAll();
+  showToast(T('Object aangemaakt.', 'Object created.'));
+}
+
+async function createObjectForSelect(selectEl) {
+  const box = selectEl.closest('.ref-add');
+  const subjectKey = selectEl.dataset.node || (box ? box.dataset.node : null);
+  const subject = subjectKey ? termFromSelection(subjectKey) : null;
+  const edit = selectEl.dataset.edit || '';
+  const role = selectEl.dataset.role || '';
+  let predIri = selectEl.dataset.pred || '';
+  if (role === 'add-ref-value' && box) {
+    const predInput = box.querySelector('[data-role="add-ref-pred"]');
+    const predStr = predInput ? predInput.value.trim() : '';
+    let resolved = predStr ? resolveIri(predStr) : '';
+    if (predStr && (!resolved || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(resolved))) {
+      const wanted = predStr.toLowerCase();
+      const match = allPredicatesForDatalist().find(p => propertyLabel(p).toLowerCase() === wanted || compactIri(p.value).toLowerCase() === wanted);
+      if (match) resolved = match.value;
+    }
+    if (!resolved || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(resolved)) {
+      showToast(T('Vul eerst een geldig predicaat in.', 'Enter a valid predicate first.'));
+      renderAll();
+      return;
+    }
+    predIri = resolved;
+  }
+  if (!subject) { renderAll(); return; }
+  const inferredType = inferReferenceType(predIri, role);
+  const res = await showCreateNodeDialog({
+    defaultType: inferredType ? inferredType.value : '',
+    title: T('Nieuw object aanmaken', 'Create new object'),
+    baseIri: subject && isNamed(subject) ? subject.value : ''
+  });
+  if (!res) { renderAll(); return; }
+  const iri = res.iri;
+  const nodeTerm = nn(iri);
+  const selectKeyAfter = subjectKey || state.selectedIri;
+  mutate(() => {
+    if (role === 'add-rel-value') addQuad(subject, PROV_DERIVED, nodeTerm);
+    else if (role === 'add-ref-value') addQuad(subject, nn(predIri), nodeTerm);
+    else if (edit === 'iri-single' && predIri) setSingleNode(subject, nn(predIri), iri);
+    else if (edit === 'constraint-left') setSingleNode(subject, ODRL.leftOperand, iri);
+    else if (edit === 'constraint-right-named') setConstraintRightNamed(subject, iri);
+  }, { select: selectKeyAfter, toast: T('Object aangemaakt.', 'Object created.') });
+  if (selectKeyAfter) openInspector(selectKeyAfter);
+}
+
+function openInspector(nodeKey) {
+  const sel = nodeKey || state.selectedIri || state.activePolicyIri || '';
+  if (state.createDraft && sel && sel !== state.createDraft.iri) {
+    showToast(T('Rond eerst het aanmaken af.', 'Finish creating first.'));
+    return;
+  }
+  if (state.blankTurtleNode && state.blankTurtleNode !== sel) {
+    state.blankTurtleNode = null;
+    state.blankTurtleText = '';
+    state.blankTurtleError = null;
+  }
+  if (sel && isKnownNodeValue(sel)) state.selectedIri = sel;
+  state.resetInspectorScroll = true;
+  renderAll();
+  const dlg = document.getElementById('inspector-dialog');
+  if (dlg && !dlg.open) {
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+}
+
+function closeInspectorDialogOnly() {
+  const dlg = document.getElementById('inspector-dialog');
+  if (!dlg) return;
+  if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+  else dlg.removeAttribute('open');
+}
+
+function closeInspector() {
+  if (state.createDraft) { cancelCreateDraft(); return; }
+  closeInspectorDialogOnly();
+}
+
 function handleClick(e) {
   const langEl = e.target.closest('.lang-switch [data-lang]');
   if (langEl) {
@@ -559,13 +1086,32 @@ function handleClick(e) {
     if (action === 'redo') { redo(); return; }
     if (action === 'export') { downloadTurtle(); return; }
     if (action === 'new-project') { startNewProject(); return; }
+    if (action === 'project-settings') { editProjectPrefix(); return; }
     if (action === 'new-policy') { createNewPolicyDocument(); return; }
+    if (action === 'create-sidebar-object') { createSidebarObject(); return; }
+    if (action === 'create-node-confirm') { confirmCreateDraft(); return; }
+    if (action === 'create-node-cancel') { cancelCreateDraft(); return; }
     if (action === 'add-rule') { addRule(actionEl.dataset.ruleKind || 'permission'); return; }
     if (action === 'delete-rule') { removeRuleFromPolicy(actionEl.dataset.rule); return; }
     if (action === 'delete-node') { deleteSelectedNode(actionEl); return; }
     if (action === 'rename-node') { renameSelectedNode(actionEl); return; }
     if (action === 'add-triple') { addTripleFromForm(actionEl); return; }
     if (action === 'delete-triple') { deleteTripleFromRow(actionEl); return; }
+    if (action === 'delete-reference') { deleteReferenceFromRow(actionEl); return; }
+    if (action === 'edit-reference-target') {
+      const key = actionEl.dataset.object;
+      if (key && isKnownNodeValue(key)) openInspector(key);
+      return;
+    }
+    if (action === 'add-reference') { addReferenceFromForm(actionEl); return; }
+    if (action === 'add-policy-relation') { addPolicyRelation(actionEl); return; }
+    if (action === 'reference-create') {
+      const wrap = actionEl.closest('.ref-input-row');
+      const sel = wrap ? wrap.querySelector('select') : null;
+      if (sel) createObjectForSelect(sel);
+      return;
+    }
+    if (action === 'reference-clear') { clearReferenceField(actionEl); return; }
     if (action === 'new-version') { createNewVersion(); return; }
     if (action === 'add-constraint') { addConstraintToRule(nn(actionEl.dataset.rule)); return; }
     if (action === 'remove-constraint') { removeConstraintFromRule(actionEl.dataset.rule, actionEl.dataset.constraint); return; }
@@ -615,8 +1161,48 @@ function handleClick(e) {
     }
     if (action === 'copy-source') { copySource(); return; }
     if (action === 'reset-source') { resetSource(); return; }
-    if (action === 'toggle-inspector') {
-      document.body.classList.toggle('inspector-open');
+    if (action === 'edit-open') { openInspector(actionEl.dataset.node); return; }
+    if (action === 'edit-close') { closeInspector(); return; }
+    if (action === 'blank-turtle-open') {
+      const nodeKey = actionEl.dataset.node || state.selectedIri;
+      const node = nodeKey ? termFromSelection(nodeKey) : null;
+      if (!node || !isBlank(node)) return;
+      state.blankTurtleNode = nodeKey;
+      state.blankTurtleText = '';
+      state.blankTurtleError = null;
+      renderAll();
+      serializeBlankNodeSubgraph(node).then(txt => {
+        if (state.blankTurtleNode !== nodeKey) return;
+        state.blankTurtleText = txt;
+        const ta = document.getElementById('blank-turtle-editor');
+        if (ta) ta.value = txt;
+      }).catch(err => {
+        state.blankTurtleError = T('Turtle kon niet worden opgebouwd: ' + (err && err.message ? err.message : String(err)), 'Turtle could not be built: ' + (err && err.message ? err.message : String(err)));
+        renderAll();
+      });
+      return;
+    }
+    if (action === 'blank-turtle-close') {
+      state.blankTurtleNode = null;
+      state.blankTurtleText = '';
+      state.blankTurtleError = null;
+      renderAll();
+      return;
+    }
+    if (action === 'blank-turtle-apply') { applyBlankTurtleText(); return; }
+    if (action === 'open-policy') {
+      const iri = actionEl.dataset.policy;
+      if (!iri || !isKnownNodeValue(iri)) return;
+      closeInspector();
+      state.activePolicyIri = iri;
+      state.selectedIri = iri;
+      state.tab = 'policy';
+      state.readObjectIri = null;
+      state.resetCanvasScroll = true;
+      state.groupingDims = new Set();
+      state.expanded.clear();
+      state.rawOpen.clear();
+      renderAll();
       return;
     }
     return;
@@ -630,19 +1216,39 @@ function handleClick(e) {
     }
     return;
   }
+  const inRuleProps = e.target.closest('.rule-props');
+  if (inRuleProps && !e.target.closest('button, a, input, select, textarea')) return;
   const selectEl = e.target.closest('[data-select]');
   if (selectEl) {
-    if (selectEl.dataset.policy) {
-      state.activePolicyIri = selectEl.dataset.policy;
+    if (state.createDraft) return;
+    const sel = selectEl.dataset.select;
+    const knownSel = sel && isKnownNodeValue(sel) ? sel : null;
+    const selNode = knownSel ? termFromSelection(knownSel) : null;
+    const fromSidebar = !!selectEl.closest('.sidebar');
+    const policyIri = selectEl.dataset.policy || (selNode && isPolicyNode(selNode) ? knownSel : null);
+    state.groupingDims = new Set();
+    if (policyIri) {
+      state.activePolicyIri = policyIri;
       state.tab = 'policy';
+      state.readObjectIri = null;
       state.resetCanvasScroll = true;
       state.expanded.clear();
       state.rawOpen.clear();
     }
-    const sel = selectEl.dataset.select;
-    state.selectedIri = sel && isKnownNodeValue(sel) ? sel : null;
+    state.selectedIri = knownSel;
+    ensureSelections();
     state.resetInspectorScroll = true;
-    if (window.innerWidth <= 1180) document.body.classList.add('inspector-open');
+    if (!policyIri && state.selectedIri) {
+      if (fromSidebar) {
+        state.readObjectIri = state.selectedIri;
+        state.tab = 'policy';
+        state.resetCanvasScroll = true;
+        renderAll();
+        return;
+      }
+      openInspector(state.selectedIri);
+      return;
+    }
     renderAll();
     return;
   }
@@ -650,6 +1256,11 @@ function handleClick(e) {
 
 function handleChange(e) {
   const el = e.target;
+  if (el.id === 'sidebar-view') {
+    state.sidebarView = SIDEBAR_VIEWS.some(c => c.key === el.value) ? el.value : 'sets';
+    renderAll();
+    return;
+  }
   if (el.id === 'new-policy-type' || el.id === 'empty-policy-type') {
     state.newPolicyType = NEW_POLICY_TYPES.some(t => t.key === el.value) ? el.value : 'set';
     syncNewPolicyTypeSelects();
@@ -664,6 +1275,14 @@ function handleChange(e) {
   if (el.id === 'source-editor') {
     return;
   }
+  if (el.tagName === 'SELECT' && el.value === '__new__') {
+    createObjectForSelect(el);
+    return;
+  }
+  if (el.matches('[data-rename-input]')) {
+    renameNodeFromInput(el);
+    return;
+  }
   if (el.matches('[data-edit]')) {
     handleEdit(el);
   }
@@ -674,6 +1293,11 @@ function handleInput(e) {
   if (el.id === 'object-search') {
     state.objectQuery = el.value;
     renderObjectSearchResults();
+    return;
+  }
+  if (el.id === 'blank-turtle-editor') {
+    state.blankTurtleText = el.value;
+    state.blankTurtleError = null;
     return;
   }
   if (el.id === 'source-editor') {
@@ -695,8 +1319,13 @@ function handleKeydown(e) {
     if (e.shiftKey) redo(); else undo();
     return;
   }
+  if (e.key === 'Enter' && target && target.matches && target.matches('[data-rename-input]')) {
+    e.preventDefault();
+    target.blur();
+    return;
+  }
   if (e.key === 'Escape') {
-    document.body.classList.remove('inspector-open');
+    closeInspector();
   }
 }
 
@@ -705,6 +1334,71 @@ function syncTopbarHeight() {
   if (!tb) return;
   const h = Math.round(tb.getBoundingClientRect().height);
   if (h > 0) document.documentElement.style.setProperty('--topbar-height', h + 'px');
+}
+
+const SIDEBAR_WIDTH_KEY = 'odrl-sidebar-width';
+const SIDEBAR_DEFAULT_WIDTH = 420;
+const SIDEBAR_MIN_WIDTH = 220;
+const SIDEBAR_MAX_WIDTH = 760;
+
+function sidebarMaxWidth(wb) {
+  const total = wb ? wb.clientWidth : window.innerWidth;
+  return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, total - 320));
+}
+
+function applySidebarWidth(width) {
+  const wb = document.querySelector('.workbench');
+  if (!wb) return SIDEBAR_DEFAULT_WIDTH;
+  const max = sidebarMaxWidth(wb);
+  const w = Math.round(Math.max(SIDEBAR_MIN_WIDTH, Math.min(max, width)));
+  wb.style.setProperty('--sidebar-width', w + 'px');
+  const resizer = document.getElementById('sidebar-resizer');
+  if (resizer) {
+    resizer.setAttribute('aria-valuenow', String(w));
+    resizer.setAttribute('aria-valuemin', String(SIDEBAR_MIN_WIDTH));
+    resizer.setAttribute('aria-valuemax', String(max));
+  }
+  return w;
+}
+
+function initSidebarResizer() {
+  const resizer = document.getElementById('sidebar-resizer');
+  const wb = document.querySelector('.workbench');
+  if (!resizer || !wb) return;
+  let width = SIDEBAR_DEFAULT_WIDTH;
+  try {
+    const saved = parseInt(localStorage.getItem(SIDEBAR_WIDTH_KEY) || '', 10);
+    if (saved > 0) width = saved;
+  } catch (err) { /* ignore */ }
+  width = applySidebarWidth(width);
+
+  let dragging = false;
+  resizer.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    dragging = true;
+    document.body.classList.add('sidebar-resizing');
+    if (resizer.setPointerCapture) resizer.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    width = applySidebarWidth(e.clientX - wb.getBoundingClientRect().left);
+  });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove('sidebar-resizing');
+    try { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width)); } catch (err) { /* ignore */ }
+  };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  resizer.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 48 : 16;
+    if (e.key === 'ArrowLeft') { width = applySidebarWidth(width - step); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { width = applySidebarWidth(width + step); e.preventDefault(); }
+    else if (e.key === 'Home') { width = applySidebarWidth(SIDEBAR_DEFAULT_WIDTH); e.preventDefault(); }
+  });
+  window.addEventListener('resize', () => { width = applySidebarWidth(width); });
 }
 
 function bindEvents() {
@@ -735,6 +1429,14 @@ function bindEvents() {
     document.body.classList.remove('drag-over');
     handleSelectedFiles(Array.from(e.dataTransfer.files), null);
   });
+  const inspDialog = document.getElementById('inspector-dialog');
+  if (inspDialog) {
+    inspDialog.addEventListener('click', (e) => { if (e.target === inspDialog) closeInspector(); });
+    inspDialog.addEventListener('cancel', (e) => {
+      if (state.createDraft) { e.preventDefault(); cancelCreateDraft(); }
+    });
+  }
+  initSidebarResizer();
   const tb = document.querySelector('.topbar');
   if (tb && window.ResizeObserver) new ResizeObserver(syncTopbarHeight).observe(tb);
 }
@@ -746,6 +1448,9 @@ async function initEditor() {
   state.activePolicyIri = null;
   state.selectedIri = null;
   state.projectFiles = [];
+  state.projectActive = false;
+  state.projectPrefix = null;
+  state.projectPrefixName = null;
   resetViewStateForGraph();
   markDocumentClean();
   ensureSelections();

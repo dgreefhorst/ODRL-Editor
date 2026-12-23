@@ -16,7 +16,8 @@ const ICONS = {
   plus: '<path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
   chevron: '<path d="M6 3.8 10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
   external: '<path d="M9.2 3.2h3.6v3.6M12.8 3.2 7.2 8.8M6 3.8H3.6v8.6h8.6V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
-  arrow: '<path d="M3 8h9M9 4.6 12.4 8 9 11.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+  arrow: '<path d="M3 8h9M9 4.6 12.4 8 9 11.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  edit: '<path d="M3 13l.5-2.3L10.7 3.5l1.8 1.8L5.3 12.5 3 13z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none"/><path d="M9.8 4.4l1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'
 };
 
 function icon(name, cls) {
@@ -31,7 +32,7 @@ function termLink(t, opts) {
   const o = opts || {};
   if (!t) return '';
   if (isLiteral(t)) return '<span class="literal-value">' + esc(literalDisplay(t)) + '</span>';
-  if (isBlank(t)) return '<span class="form-empty-value">' + esc(T('anonieme knoop', 'blank node')) + '</span>';
+  if (isBlank(t)) return '';
   if (!isNamed(t)) return esc(String(t.value || ''));
   const li = labelInfo(t, { preferTitle: !!o.preferTitle });
   const di = definitionInfo(t, { preferDescription: !!o.preferDescription });
@@ -40,9 +41,39 @@ function termLink(t, opts) {
   const flag = li.source === 'none' ? '<span class="term-flag" aria-hidden="true">!</span>' : '';
   return '<button type="button" class="' + cls + '" data-select="' + escAttr(t.value) + '" title="' + escAttr(title) + '">' + esc(li.text) + flag + '</button>';
 }
+function policyLink(t, opts) {
+  if (!isNamed(t) || !isPolicyNode(t)) return termLink(t, opts);
+  const o = opts || {};
+  const li = labelInfo(t, { preferTitle: true });
+  const di = definitionInfo(t, { preferDescription: true });
+  const cls = 'term' + (li.source === 'none' ? ' unlabeled' : '') + (o.mono ? ' mono' : '');
+  const title = [t.value, li.source === 'none' ? T('Geen label gevonden', 'No label found') : '', di.text].filter(Boolean).join(' — ');
+  const flag = li.source === 'none' ? '<span class="term-flag" aria-hidden="true">!</span>' : '';
+  return '<button type="button" class="' + cls + '" data-action="open-policy" data-policy="' + escAttr(t.value) + '" title="' + escAttr(title) + '">' + esc(li.text) + flag + '</button>';
+}
 function plainLabel(t, opts) {
   const li = labelInfo(t, opts || {});
   return esc(li.text);
+}
+function capitalizeLabel(text) {
+  if (!text) return '';
+  return text.charAt(0).toLocaleUpperCase('nl') + text.slice(1);
+}
+function humanizeLocalName(iri) {
+  const local = String(iri || '').split(/[#/]/).pop() || '';
+  const spaced = local.replace(/[_-]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim();
+  return spaced ? capitalizeLabel(spaced) : compactIri(iri);
+}
+function propertyLabel(pred) {
+  if (!pred) return '';
+  const compact = compactIri(pred.value);
+  if (isNamed(pred)) {
+    const li = labelInfo(pred);
+    if (li.source === 'data' || li.source === 'bundle') return capitalizeLabel(li.text);
+    if (li.text && li.text !== compact && li.text !== pred.value) return capitalizeLabel(li.text);
+  }
+  if (compact !== pred.value) return humanizeLocalName(pred.value);
+  return compact;
 }
 function badge(text, cls, iconName) {
   return '<span class="badge ' + (cls || '') + '">' + (iconName ? icon(iconName) : '') + esc(text) + '</span>';
@@ -60,7 +91,7 @@ function statusBadgeForPolicy(status) {
 }
 function statusBadgeForRule(status) {
   const meta = ruleStatusMeta(status);
-  return '<span class="badge ' + meta.cls + '">' + icon(meta.icon) + esc(meta.label) + '</span>';
+  return '<span class="badge ' + meta.cls + '">' + esc(meta.label) + '</span>';
 }
 function markerBadge(marker) {
   if (marker === 'technical') return badge(T('Technische maatregel', 'Technical measure'), 'marker-tech');
@@ -109,6 +140,8 @@ function renderHeader() {
   });
   const redoBtn = document.getElementById('redo-btn');
   if (redoBtn) redoBtn.disabled = state.redo.length === 0;
+  const settingsBtn = document.getElementById('project-settings-btn');
+  if (settingsBtn) settingsBtn.hidden = !state.projectActive;
 }
 
 function newPolicyTypeOptionsHtml() {
@@ -127,7 +160,13 @@ function updateActiveDocumentIndicator() {
   const block = document.getElementById('project-block');
   const statusEl = document.getElementById('project-status');
   const metaEl = document.getElementById('project-meta');
+  const prefixNameEl = document.getElementById('project-prefix-name');
   if (!block || !statusEl || !metaEl) return;
+  if (prefixNameEl) {
+    const prefixIri = state.projectPrefix || '';
+    prefixNameEl.textContent = prefixIri;
+    prefixNameEl.title = prefixIri;
+  }
   const hasGraph = state.store.getQuads().length > 0;
   const dirty = isDocumentDirty();
   statusEl.textContent = !hasGraph ? T('leeg', 'empty') : dirty ? T('gewijzigd', 'changed') : T('geen wijzigingen', 'no changes');
@@ -156,10 +195,8 @@ function issueBadgeHtml(issues) {
 
 function renderObjectIssuesSection(node) {
   const issues = getObjectIssues(node);
-  if (!issues.length) {
-    return '<div class="insp-section object-issues"><div class="object-ok">' + icon('check') + '<span>' + esc(T('Geen aandachtspunten volgens de visualisatieregels.', 'No attention points according to the visualisation rules.')) + '</span></div></div>';
-  }
-  return '<div class="insp-section object-issues"><h3>' + esc(T('Visualisatieregels', 'Visualisation rules')) + ' <span class="hint">' + issues.length + (issues.length === 1 ? T(' aandachtspunt', ' attention point') : T(' aandachtspunten', ' attention points')) + '</span></h3>'
+  if (!issues.length) return '';
+  return '<div class="insp-section object-issues"><h3>' + esc(T('Waarschuwingen', 'Warnings')) + ' <span class="hint">' + issues.length + (issues.length === 1 ? T(' aandachtspunt', ' attention point') : T(' aandachtspunten', ' attention points')) + '</span></h3>'
     + '<div class="object-issue-list">'
     + issues.map(x => '<div class="object-issue ' + x.level + '">' + icon(x.level === 'warn' ? 'alert' : 'info') + '<span>' + esc(x.text) + '</span></div>').join('')
     + '</div></div>';
@@ -175,12 +212,70 @@ function renderTabs() {
 /* ---------- Sidebar ---------- */
 
 function renderSidebar() {
+  const sidebar = document.querySelector('.sidebar');
+  const active = !!state.projectActive;
+  if (sidebar) sidebar.classList.toggle('is-empty', !active);
+  if (!active) {
+    const emptyList = document.getElementById('policy-list');
+    const emptyResults = document.getElementById('object-results');
+    if (emptyList) emptyList.innerHTML = '';
+    if (emptyResults) emptyResults.innerHTML = '';
+    return;
+  }
   const list = document.getElementById('policy-list');
   const count = document.getElementById('policy-count');
   if (!list) return;
-  const groups = getPolicyGroups();
-  const policies = getAllPolicies();
-  if (count) count.textContent = policies.length ? policies.length + (policies.length === 1 ? T(' policy', ' Policy') : T(' policies', ' Policies')) : '';
+  const cat = sidebarCategory(state.sidebarView);
+  const draftKey = state.createDraft ? state.createDraft.iri : null;
+  const viewSel = document.getElementById('sidebar-view');
+  if (viewSel) {
+    if (viewSel.dataset.lang !== state.lang) {
+      viewSel.innerHTML = SIDEBAR_VIEWS.map(c => '<option value="' + escAttr(c.key) + '">' + esc(T(c.label.nl, c.label.en)) + '</option>').join('');
+      viewSel.dataset.lang = state.lang;
+    }
+    viewSel.value = cat.key;
+  }
+  const createBtn = document.getElementById('create-sidebar-object-btn');
+  if (createBtn) {
+    const label = T(cat.createLabel.nl, cat.createLabel.en);
+    createBtn.title = label;
+    createBtn.setAttribute('aria-label', label);
+  }
+  if (!cat.policy) {
+    const objects = [];
+    const seen = new Set();
+    for (const type of (cat.types || [])) {
+      for (const s of subjects(RDF_TYPE, type)) {
+        if (isNamed(s) && !seen.has(s.value) && s.value !== draftKey) { seen.add(s.value); objects.push(s); }
+      }
+    }
+    objects.sort((a, b) => labelFor(a).localeCompare(labelFor(b), 'nl'));
+    if (!objects.length) {
+      list.innerHTML = '<div class="side-help">' + esc(T('Geen objecten in deze categorie.', 'No objects in this category.')) + '</div>';
+    } else {
+      list.innerHTML = objects.map(t => {
+        return '<button type="button" class="policy-item" data-select="' + escAttr(t.value) + '" aria-current="' + (state.selectedIri === t.value ? 'true' : 'false') + '">'
+          + '<span class="policy-item-title">' + esc(labelFor(t)) + '</span></button>';
+      }).join('');
+    }
+    const searchEl = document.getElementById('object-search');
+    if (searchEl && searchEl.value !== (state.objectQuery || '')) searchEl.value = state.objectQuery || '';
+    renderObjectSearchResults();
+    return;
+  }
+  const policyType = cat.policyType || null;
+  const groups = getPolicyGroups().map(g => {
+    const versions = (policyType ? g.versions.filter(p => hasType(p, policyType)) : g.versions).filter(p => p.value !== draftKey);
+    if (!versions.length) return null;
+    const status = versions.some(v => getPolicyStatusLabel(v) === 'current') ? 'current'
+      : versions.some(v => getPolicyStatusLabel(v) === 'future') ? 'future' : 'terminated';
+    return Object.assign({}, g, { versions, status });
+  }).filter(Boolean);
+  const policies = groups.reduce((acc, g) => acc.concat(g.versions), []);
+  if (count) {
+    const n = policies.length;
+    count.textContent = n ? n + ' ' + (n === 1 ? T(cat.countOne.nl, cat.countOne.en) : T(cat.countMany.nl, cat.countMany.en)) : '';
+  }
   if (!policies.length) {
     list.innerHTML = '';
     renderObjectSearchResults();
@@ -210,8 +305,7 @@ function renderSidebar() {
       const current = state.activePolicyIri === p.value;
       html += '<button type="button" class="policy-item" data-select="' + escAttr(p.value) + '" data-policy="' + escAttr(p.value) + '" aria-current="' + (current ? 'true' : 'false') + '">'
         + '<span class="policy-item-title">' + esc(labelFor(p, { preferTitle: true })) + '</span>'
-        + '<span class="policy-item-meta">' + policyTypeBadge(typeNode)
-        + issueBadgeHtml(getObjectIssues(p))
+        + '<span class="policy-item-meta">'
         + (vi.hasVersionData && vi.status ? statusBadgeForPolicy(vi.status) : '')
         + '<span class="meta-text" style="font-size:11px;color:var(--muted)">' + nRules + (nRules === 1 ? T(' regel', ' Rule') : T(' regels', ' Rules')) + '</span>'
         + '</span></button>';
@@ -249,7 +343,7 @@ function renderObjectSearchResults() {
       const key = selectKey(b);
       const li = labelInfo(b);
       const hay = (key + ' ' + b.value + ' ' + (li.source === 'data' ? li.text : '')).toLowerCase();
-      if (hay.includes(query)) results.push({ key, label: li.source === 'data' ? li.text : '_:' + b.value, meta: T('anonieme knoop', 'blank node'), type: 'blank' });
+      if (hay.includes(query)) results.push({ key, label: li.source === 'data' ? li.text : '', meta: '_:' + b.value, type: 'blank' });
     }
   }
   results.sort((a, b) => {
@@ -279,10 +373,63 @@ function renderCanvas() {
     body.innerHTML = renderHelpTab();
     return;
   }
+  if (state.readObjectIri && isKnownNodeValue(state.readObjectIri)) {
+    body.innerHTML = renderObjectReadViewHtml(termFromSelection(state.readObjectIri));
+    return;
+  }
   body.innerHTML = renderPolicyTab();
 }
 
+function objectReadValueHtml(v) {
+  if (!v) return '';
+  if (isLiteral(v)) return esc(literalDisplay(v));
+  if (isNamed(v)) return termLink(v);
+  if (isBlank(v)) return '';
+  return esc(String(v.value || ''));
+}
+
+function renderObjectReadViewHtml(node) {
+  if (!isNodeTerm(node)) return '';
+  const types = typesOf(node).filter(isNamed);
+  const titleInfo = labelInfo(node, { preferTitle: true });
+  const defInfo = definitionInfo(node, { preferDescription: true });
+  const labelPreds = new Set([SKOS_PREF.value, RDFS_LABEL.value, DCT_TITLE.value]);
+  const defPreds = new Set([SKOS_DEF.value, DCT_DESC.value, RDFS_COMMENT.value]);
+  const groups = new Map();
+  for (const qd of q(node, null, null)) {
+    if (qd.predicate.value === RDF_TYPE.value) continue;
+    if (labelPreds.has(qd.predicate.value) || defPreds.has(qd.predicate.value)) continue;
+    if (!groups.has(qd.predicate.value)) groups.set(qd.predicate.value, { pred: qd.predicate, values: [] });
+    groups.get(qd.predicate.value).values.push(qd.object);
+  }
+  let html = '<div class="doc-scroll"><article class="doc object-read" aria-label="' + escAttr(T('Object', 'Object')) + '">';
+  html += '<header class="doc-head">';
+  html += '<div class="doc-kicker">' + types.map(t => badge(labelFor(t), 'type')).join(' ') + '</div>';
+  html += '<div class="doc-title-row"><h1 class="doc-title">' + esc(titleInfo.text) + '</h1><div class="doc-actions">'
+    + '<button type="button" class="btn ghost small icon-only" data-action="edit-open" data-node="' + escAttr(selectKey(node)) + '" aria-label="' + escAttr(T('Bewerken', 'Edit')) + '" title="' + escAttr(T('Bewerken', 'Edit')) + '">' + icon('edit') + '</button>'
+    + '</div></div>';
+  if (defInfo.text) html += '<p class="doc-desc">' + esc(defInfo.text) + '</p>';
+  html += '</header>';
+  if (groups.size) {
+    html += '<div class="meta-grid">';
+    for (const { pred, values } of groups.values()) {
+      const isConstraintPred = pred.value === ODRL.constraint.value || pred.value === ODRL.refinement.value;
+      const vals = values.map(v => {
+        if (isConstraintPred && isNodeTerm(v) && (isConstraintNode(v) || isLogicalConstraint(v))) return constraintExpressionHtml(v);
+        return objectReadValueHtml(v);
+      }).join(', ');
+      html += '<div class="meta-item"><div class="meta-label" title="' + escAttr(pred.value) + '">' + esc(propertyLabel(pred)) + '</div><div class="meta-value">' + vals + '</div></div>';
+    }
+    html += '</div>';
+  }
+  html += '</article></div>';
+  return html;
+}
+
 function renderPolicyTab() {
+  if (!state.projectActive) {
+    return '<div class="empty-state"><h2>' + esc(T('Geen project actief', 'No active project')) + '</h2></div>';
+  }
   if (state.parseError && state.store.getQuads().length === 0) {
     return '<div class="error-banner">' + esc(T('De Turtle-bron kon niet worden gelezen:', 'The Turtle source could not be read:')) + '\n' + esc(state.parseError) + '</div>'
       + '<div class="empty-state"><h2>' + esc(T('Geen beleid geladen', 'No Policy loaded')) + '</h2>'
@@ -313,6 +460,7 @@ function renderPolicyDocumentHtml() {
   const vi = policyVersionInfo(policy);
   const assigners = objects(policy, ODRL.assigner).filter(isNamed);
   const assignees = objects(policy, ODRL.assignee).filter(isNamed);
+  const targets = objects(policy, ODRL.target).filter(isNamed);
   const issued = objectFirst(policy, DCT_ISSUED);
   const uid = objectFirst(policy, ODRL.uid);
   const detailsKey = 'policy|' + policy.value + '|details';
@@ -325,13 +473,13 @@ function renderPolicyDocumentHtml() {
   html += '<header class="doc-head">';
   html += '<div class="doc-kicker">' + policyTypeBadge(typeNode)
     + (vi.hasVersionData && vi.status ? statusBadgeForPolicy(vi.status) : '')
-    + issueBadgeHtml(getObjectIssues(policy))
     + '<span class="meta-text" style="font-size:11.5px;color:var(--muted)">' + rules.length + (rules.length === 1 ? T(' regel', ' Rule') : T(' regels', ' Rules'))
     + (vi.issued ? T(' · vastgesteld ', ' · issued ') + esc(formatDateValue(vi.issued)) : '') + '</span>'
     + (state.lang === 'en' ? '<span class="meta-text" style="font-size:11px;color:var(--muted)">labels in English</span>' : '<span class="meta-text" style="font-size:11px;color:var(--muted)">labels in het Engels</span>') + '</div>';
   html += '<div class="doc-title-row"><h1 class="doc-title"><button type="button" class="term' + (titleInfo.source === 'none' ? ' unlabeled' : '') + '" data-select="' + escAttr(policy.value) + '" style="text-decoration:none">' + esc(titleInfo.text) + '</button></h1>'
-    + '<button type="button" class="btn ghost small details-toggle" data-action="toggle-expand" data-key="' + escAttr(detailsKey) + '" aria-expanded="' + detailsOpen + '">'
-    + esc(T('Beleidsgegevens', 'Policy metadata')) + ' <span class="chevron' + (detailsOpen ? ' expanded' : '') + '">' + icon('chevron') + '</span></button></div>';
+    + '<div class="doc-actions">'
+    + '<button type="button" class="btn ghost small icon-only" data-action="edit-open" data-node="' + escAttr(policy.value) + '" aria-label="' + escAttr(T('Bewerken', 'Edit')) + '" title="' + escAttr(T('Bewerken', 'Edit')) + '">' + icon('edit') + '</button>'
+    + '<button type="button" class="btn ghost small details-toggle" data-action="toggle-expand" data-key="' + escAttr(detailsKey) + '" aria-expanded="' + detailsOpen + '" aria-label="' + escAttr(T('Eigenschappen', 'Properties')) + '" title="' + (detailsOpen ? T('Eigenschappen verbergen', 'Hide properties') : T('Eigenschappen tonen', 'Show properties')) + '">...</button></div></div>';
 
   if (detailsOpen) {
     if (descInfo.text) html += '<p class="doc-desc">' + esc(descInfo.text) + '</p>';
@@ -342,6 +490,9 @@ function renderPolicyDocumentHtml() {
     if (assignees.length) {
       html += '<div class="meta-item"><div class="meta-label">' + esc(T('Afnemer', 'Assignee')) + '</div><div class="meta-value">' + assignees.map(t => termLink(t)).join(', ') + '</div></div>';
     }
+    if (targets.length) {
+      html += '<div class="meta-item"><div class="meta-label">' + esc(T('Doelobject', 'Target')) + '</div><div class="meta-value">' + targets.map(t => termLink(t)).join(', ') + '</div></div>';
+    }
     if (issued && isLiteral(issued)) {
       html += '<div class="meta-item"><div class="meta-label">' + esc(T('Vastgesteld', 'Issued')) + '</div><div class="meta-value">' + esc(formatDateValue(issued.value)) + '</div></div>';
     }
@@ -350,6 +501,24 @@ function renderPolicyDocumentHtml() {
     if (uid || policy) {
       const idText = uid && isLiteral(uid) ? uid.value : compactIri(policy.value);
       html += '<div class="meta-item"><div class="meta-label">' + esc(T('Identificatie', 'Identifier')) + '</div><div class="meta-value"><span class="mono">' + esc(idText) + '</span></div></div>';
+    }
+    const handledPreds = new Set([
+      RDF_TYPE.value, DCT_TITLE.value, DCT_DESC.value, DCT_ISSUED.value,
+      SCHEMA_VALID_FROM.value, SCHEMA_VALID_THROUGH.value, ODRL.uid.value,
+      ODRL.assigner.value, ODRL.assignee.value, ODRL.target.value,
+      PROV_SPECIALIZATION.value, PROV_REVISION.value, PROV_DERIVED.value,
+      ODRL.permission.value, ODRL.prohibition.value, ODRL.obligation.value, ODRL.duty.value
+    ]);
+    const extraByPred = new Map();
+    for (const qd of q(policy, null, null)) {
+      if (handledPreds.has(qd.predicate.value)) continue;
+      if (!extraByPred.has(qd.predicate.value)) extraByPred.set(qd.predicate.value, { pred: qd.predicate, values: [] });
+      extraByPred.get(qd.predicate.value).values.push(qd.object);
+    }
+    for (const { pred, values } of extraByPred.values()) {
+      const localName = pred.value.split(/[#/]/).pop() || pred.value;
+      const wide = /editorial[-_]?note|^comment$/i.test(localName);
+      html += '<div class="meta-item' + (wide ? ' full' : '') + '"><div class="meta-label" title="' + escAttr(pred.value) + '">' + esc(propertyLabel(pred)) + '</div><div class="meta-value">' + values.map(v => policyLink(v)).join(', ') + '</div></div>';
     }
     html += '</div>'; // meta-grid
 
@@ -369,8 +538,8 @@ function renderPolicyDocumentHtml() {
         html += '<div class="version-line">';
         if (vi.from) html += '<span><span class="k">' + esc(T('Geldig vanaf', 'Valid from')) + '</span> ' + esc(formatDateValue(vi.from)) + '</span>';
         if (vi.through) html += '<span><span class="k">' + esc(T('Geldig tot', 'Valid until')) + '</span> ' + esc(formatDateValue(vi.through)) + '</span>';
-        if (prevs.length) html += '<span><span class="k">' + esc(T('Vervangt', 'Replaces')) + '</span> ' + prevs.map(p => termLink(p, { preferTitle: true })).join(', ') + '</span>';
-        if (nexts.length) html += '<span><span class="k">' + esc(T('Opgevolgd door', 'Superseded by')) + '</span> ' + nexts.map(p => termLink(p, { preferTitle: true })).join(', ') + '</span>';
+        if (prevs.length) html += '<span><span class="k">' + esc(T('Vervangt', 'Replaces')) + '</span> ' + prevs.map(p => policyLink(p, { preferTitle: true })).join(', ') + '</span>';
+        if (nexts.length) html += '<span><span class="k">' + esc(T('Opgevolgd door', 'Superseded by')) + '</span> ' + nexts.map(p => policyLink(p, { preferTitle: true })).join(', ') + '</span>';
         html += '</div>';
       }
       if (outgoingPolicyLinks.length || incomingLinks.length) {
@@ -378,13 +547,13 @@ function renderPolicyDocumentHtml() {
         for (const target of outgoingPolicyLinks) {
           const fromT = policyTypeOf(policy), toT = policyTypeOf(target);
           const meaning = fromT && toT ? policyLinkMeaning(fromT.value, toT.value) : null;
-          html += '<div class="relation-line">' + icon('arrow') + ' ' + esc(T('Afgeleid van ', 'Derived from ')) + termLink(target, { preferTitle: true }) + (meaning ? ' <span class="relation-meaning">· ' + esc(meaning) + '</span>' : '') + '</div>';
+          html += '<div class="relation-line">' + icon('arrow') + ' ' + esc(T('Afgeleid van ', 'Derived from ')) + policyLink(target, { preferTitle: true }) + (meaning ? ' <span class="relation-meaning">· ' + esc(meaning) + '</span>' : '') + '</div>';
         }
         for (const source of incomingLinks) {
           if (source.value === policy.value) continue;
           const fromT = policyTypeOf(source), toT = policyTypeOf(policy);
           const meaning = fromT && toT ? policyLinkMeaning(fromT.value, toT.value) : null;
-          html += '<div class="relation-line">' + icon('arrow') + termLink(source, { preferTitle: true }) + ' ' + esc(T('is hiervan afgeleid', 'is derived from this')) + (meaning ? ' <span class="relation-meaning">· ' + esc(meaning) + '</span>' : '') + '</div>';
+          html += '<div class="relation-line">' + icon('arrow') + policyLink(source, { preferTitle: true }) + ' ' + esc(T('is hiervan afgeleid', 'is derived from this')) + (meaning ? ' <span class="relation-meaning">· ' + esc(meaning) + '</span>' : '') + '</div>';
         }
         html += '</div>';
       }
@@ -396,17 +565,12 @@ function renderPolicyDocumentHtml() {
   const dims = getDimensions();
   const activeDims = getSelectedGroupingDims();
   html += '<section aria-label="' + escAttr(T('Regels', 'Rules')) + '">';
-  html += '<div class="rules-head"><div><h2>' + esc(T('Regels', 'Rules')) + '</h2><div class="sub">' + rules.length + (rules.length === 1 ? T(' regel', ' Rule') : T(' regels', ' Rules'))
-    + (activeDims.length ? T(' · gegroepeerd op ', ' · grouped by ') + activeDims.map(d => esc(d.label)).join(T(' en ', ' and ')) : (dims.length ? T(' · niet gegroepeerd', ' · not grouped') : '')) + '</div></div>'
-    + '<div class="rules-tools">'
-    + renderGroupingControls(dims)
-    + '<div class="rules-tool-row"><span class="add-rule-label">' + esc(T('Regel toevoegen', 'Add Rule')) + '</span>'
+  html += '<div class="rules-head no-title"><div class="rules-tool-row">'
+    + renderGroupingControls(dims, rules.length)
     + '<button type="button" class="btn ghost small" data-action="add-rule" data-rule-kind="permission">' + icon('plus') + ' ' + esc(T('Toestemming', 'Permission')) + '</button>'
     + '<button type="button" class="btn ghost small" data-action="add-rule" data-rule-kind="prohibition">' + icon('plus') + ' ' + esc(T('Verbod', 'Prohibition')) + '</button>'
     + '<button type="button" class="btn ghost small" data-action="add-rule" data-rule-kind="duty">' + icon('plus') + ' ' + esc(T('Plicht', 'Duty')) + '</button>'
-    + '<button type="button" class="btn ghost small" data-action="expand-all" title="' + escAttr(T('Alle items openen', 'Open all items')) + '">' + esc(T('Alles open', 'Open all')) + '</button>'
-    + '<button type="button" class="btn ghost small" data-action="collapse-all" title="' + escAttr(T('Alle items sluiten', 'Close all items')) + '">' + esc(T('Alles dicht', 'Close all')) + '</button>'
-    + '</div></div></div>';
+    + '</div></div>';
   if (!rules.length) {
     html += '<div class="rule-empty-conditions" style="border-top:1px solid var(--line);padding:24px 0">' + esc(T('Nog geen regels in dit beleid. Voeg een toestemming, verbod of plicht toe met de knoppen hierboven.', 'No Rules in this Policy yet. Add a Permission, Prohibition or Duty with the buttons above.')) + '</div>';
   } else if (activeDims.length) {
@@ -419,13 +583,15 @@ function renderPolicyDocumentHtml() {
   return html;
 }
 
-function renderGroupingControls(dims) {
-  if (!dims.length) {
-    return '<div class="group-controls"><span class="group-controls-label">' + esc(T('Dimensies', 'Dimensions')) + '</span><span class="meta-text">' + esc(T('Geen dimensies aanwezig in deze graaf.', 'No dimension properties present in this graph.')) + '</span></div>';
-  }
-  return '<div class="group-controls" role="group" aria-label="' + escAttr(T('Groepeer regels op aanwezige dimensies', 'Group Rules by available dimensions')) + '"><span class="group-controls-label">' + esc(T('Groepeer op', 'Group by')) + '</span>'
-    + dims.map(d => '<label class="dim-toggle"><input type="checkbox" data-edit="group-dim" data-dim="' + escAttr(d.iri) + '" data-key="' + escAttr('groupdim-' + d.iri) + '"' + (state.groupingDims.has(d.iri) ? ' checked' : '') + '><span>' + esc(d.label) + '</span></label>').join('')
-    + '</div>';
+function renderGroupingControls(dims, ruleCount) {
+  if (!dims.length || ruleCount < 3) return '';
+  const active = getSelectedGroupingDims();
+  const selectedIri = active.length === 1 ? active[0].iri : '';
+  let html = '<select class="side-select grouping-select" data-edit="grouping-dim" data-key="grouping-dim" aria-label="' + escAttr(T('Groepeer regels op', 'Group Rules by')) + '">';
+  html += '<option value=""' + (!selectedIri ? ' selected' : '') + '>' + esc(T('Groepeer op…', 'Group by…')) + '</option>';
+  for (const d of dims) html += '<option value="' + escAttr(d.iri) + '"' + (selectedIri === d.iri ? ' selected' : '') + '>' + esc(d.label) + '</option>';
+  html += '</select>';
+  return html;
 }
 
 /* ---------- Rules & grouping ---------- */
@@ -460,7 +626,7 @@ function renderDimensionGroup(rules, dims, idx, parentKey) {
     html += '<section class="dim-group' + (idx > 0 ? ' dim-nested' : '') + '">'
       + '<div class="dim-heading">'
       + '<button type="button" class="icon-btn expand-toggle" data-action="toggle-expand" data-key="' + escAttr(key) + '" aria-expanded="' + expanded + '" aria-label="' + (expanded ? T('Inklappen', 'Collapse') : T('Uitklappen', 'Expand')) + ' ' + T('groep ', 'group ') + escAttr(labelFor(g.value)) + '"><span class="chevron' + (expanded ? ' expanded' : '') + '">' + icon('chevron') + '</span></button>'
-      + '<span class="dim-name">' + esc(dim.label) + '</span>' + issueBadgeHtml(getObjectIssues(dim.node)) + '<span class="dim-value">' + termLink(g.value) + '</span>'
+      + '<span class="dim-name">' + esc(dim.label) + '</span><span class="dim-value">' + termLink(g.value) + '</span>'
       + '<span class="dim-count">' + g.rules.length + (g.rules.length === 1 ? T(' regel', ' Rule') : T(' regels', ' Rules')) + '</span></div>'
       + inner + '</section>';
   }
@@ -499,35 +665,67 @@ function renderRuleRow(item) {
   const kind = ruleTypeOf(rule) || item.kind;
   const ruleSelect = isNodeTerm(rule) ? selectKey(rule) : '';
   const selected = !!ruleSelect && state.selectedIri === ruleSelect;
-  const st = computeRuleStatus(rule);
   const sharedWith = policiesHavingRule(rule).length;
   const titleInfo = labelInfo(rule);
   const conditions = getRuleConditions(rule);
   const ruleKey = 'rule|' + state.activePolicyIri + '|' + termKey(rule);
+  const rulePropsKey = 'ruleprops|' + state.activePolicyIri + '|' + termKey(rule);
   state.renderKeys.add(ruleKey);
+  state.renderKeys.add(rulePropsKey);
   const expanded = state.expanded.has(ruleKey);
+  const propsExpanded = state.expanded.has(rulePropsKey);
   let html = '<div class="rule-row' + (selected ? ' selected' : '') + '" data-rule-type="' + kind + '"'
     + (ruleSelect ? ' data-select="' + escAttr(ruleSelect) + '"' : '') + '>';
   html += '<div class="rule-top"><div class="rule-heading"><div class="rule-title-line">'
     + ruleTypeBadge(kind)
     + '<span class="rule-title"><button type="button" class="term' + (titleInfo.source === 'none' ? ' unlabeled' : '') + '" data-select="' + escAttr(ruleSelect) + '">' + esc(titleInfo.text) + '</button></span>'
-    + (sharedWith > 1 ? '<span class="rule-shared">' + icon('link') + esc(T('Gedeeld in ', 'Shared in ')) + sharedWith + T(' policies', ' Policies') + '</span>' : '')
+    + (sharedWith > 1 && kind !== 'duty' ? '<span class="rule-shared">' + icon('link') + esc(T('Gedeeld in ', 'Shared in ')) + sharedWith + T(' policies', ' Policies') + '</span>' : '')
     + '</div></div><div class="rule-top-actions">'
-    + issueBadgeHtml(getObjectIssues(rule))
-    + (st ? statusBadgeForRule(st.status) : '')
-    + (conditions.length ? '<button type="button" class="btn ghost small rule-expand" data-action="toggle-expand" data-key="' + escAttr(ruleKey) + '" aria-expanded="' + expanded + '" title="' + (expanded ? T('Constraints verbergen', 'Hide Constraints') : T('Constraints tonen', 'Show Constraints')) + '"><span class="chevron' + (expanded ? ' expanded' : '') + '">' + icon('chevron') + '</span><span>' + conditions.length + (conditions.length === 1 ? T(' constraint', ' Constraint') : T(' constraints', ' Constraints')) + '</span></button>' : '')
+    + (ruleSelect ? '<button type="button" class="btn ghost small icon-only" data-action="edit-open" data-node="' + escAttr(ruleSelect) + '" aria-label="' + escAttr(T('Bewerken', 'Edit')) + '" title="' + escAttr(T('Bewerken', 'Edit')) + '">' + icon('edit') + '</button>' : '')
+    + (conditions.length ? '<button type="button" class="btn ghost small rule-expand" data-action="toggle-expand" data-key="' + escAttr(ruleKey) + '" aria-expanded="' + expanded + '" aria-label="' + escAttr(T('Constraints', 'Constraints')) + '" title="' + (expanded ? T('Constraints verbergen', 'Hide Constraints') : T('Constraints tonen', 'Show Constraints')) + '"><span class="chevron' + (expanded ? ' expanded' : '') + '">' + icon('chevron') + '</span></button>' : '')
+    + '<button type="button" class="btn ghost small rule-expand" data-action="toggle-expand" data-key="' + escAttr(rulePropsKey) + '" aria-expanded="' + propsExpanded + '" aria-label="' + escAttr(T('Eigenschappen', 'Properties')) + '" title="' + (propsExpanded ? T('Eigenschappen verbergen', 'Hide properties') : T('Eigenschappen tonen', 'Show properties')) + '">...</button>'
     + '</div></div>';
   html += '<div class="rule-statement">' + ruleStatementHtml(rule) + '</div>';
-  if (conditions.length) {
-    if (expanded) {
-      html += '<div class="rule-conditions">';
-      for (const c of conditions) html += renderConditionRow(c, rule);
-      html += '</div>';
-    }
-  } else {
-    html += '<div class="rule-empty-conditions">' + esc(T('Geen voorwaarden.', 'No Constraints.')) + '</div>';
+  if (conditions.length && expanded) {
+    html += '<div class="rule-conditions">';
+    for (const c of conditions) html += renderConditionRow(c, rule);
+    html += '</div>';
   }
+  if (propsExpanded) html += renderRulePropertiesHtml(rule);
   html += '</div>';
+  return html;
+}
+
+function renderRulePropertiesHtml(rule) {
+  const quads = q(rule, null, null).filter(qd => qd.predicate.value !== RDF_TYPE.value);
+  const groups = new Map();
+  for (const qd of quads) {
+    if (!groups.has(qd.predicate.value)) groups.set(qd.predicate.value, { pred: qd.predicate, values: [] });
+    groups.get(qd.predicate.value).values.push(qd.object);
+  }
+  if (!groups.size) return '';
+  const st = computeRuleStatus(rule);
+  let statusItem = '';
+  if (st) {
+    let extra = '';
+    if (st.details && st.details.length) {
+      extra = '<div class="realisation-details">' + st.details.map(d => esc(labelFor(d.node)) + ': ' + esc(d.realized ? T('gedekt', 'covered') : T('niet gedekt', 'not covered'))).join('<br>') + '</div>';
+    }
+    statusItem = '<div class="meta-item"><div class="meta-label">' + esc(T('Realisatie', 'Realisation')) + '</div><div class="meta-value">' + esc(st.label) + extra + '</div></div>';
+  }
+  let html = '<div class="rule-props"><div class="rule-props-title">' + esc(T('Eigenschappen', 'Properties')) + ' <span class="summary-count">' + quads.length + '</span></div><div class="meta-grid">' + statusItem;
+  for (const { pred, values } of groups.values()) {
+    const isConstraintPred = pred.value === ODRL.constraint.value || pred.value === ODRL.refinement.value;
+    const isWide = isConstraintPred || /editorial[-_]?note|^comment$/i.test(pred.value.split(/[#/]/).pop() || '');
+    const vals = values.map(v => {
+      if (isConstraintPred && isNodeTerm(v) && (isConstraintNode(v) || isLogicalConstraint(v))) {
+        return '<span class="constraint-value">' + badge('Constraint', 'type') + ' ' + constraintExpressionHtml(v) + '</span>';
+      }
+      return termLink(v);
+    }).join(', ');
+    html += '<div class="meta-item' + (isWide ? ' full' : '') + '"><div class="meta-label" title="' + escAttr(pred.value) + '">' + esc(propertyLabel(pred)) + '</div><div class="meta-value">' + vals + '</div></div>';
+  }
+  html += '</div></div>';
   return html;
 }
 
@@ -588,35 +786,56 @@ function constraintExpressionHtml(c) {
   const loHtml = lo ? termLink(lo) : '<span class="form-empty-value">' + esc(T('geen leftOperand', 'no leftOperand')) + '</span>';
   const opHtml = op ? esc(labelFor(op)) : '?';
   let rightHtml;
-  if (!ros.length) rightHtml = '<span class="form-empty-value">' + esc(T('geen rightOperand', 'no rightOperand')) + '</span>';
+  if (!ros.length) rightHtml = '';
   else if (ros.length === 1) rightHtml = rightValueHtml(ros[0]);
   else rightHtml = ros.map(r => rightValueHtml(r)).join(', ');
   return '<span>' + loHtml + '</span> <span class="expr-op">' + opHtml + '</span> <span>' + rightHtml + '</span>';
 }
 
 function renderConditionRow(c, rule) {
-  const st = conditionState(c, rule);
   const nodeTerm = isNodeTerm(c);
   const isSel = nodeTerm && state.selectedIri === selectKey(c);
   const mk = markerOf(c);
-  let metaState;
-  if (st.state === 'realized') metaState = T('gedekt', 'covered');
-  else if (st.state === 'unrealized') metaState = T('niet gedekt', 'not covered');
-  else metaState = st.text || T('telt niet mee', 'does not count');
-  const condLabel = isNamed(c) ? labelFor(c) : (labelInfo(c).source === 'data' ? labelFor(c) : T('Anonieme voorwaarde', 'Blank node Constraint'));
+  const li = labelInfo(c);
+  const condLabel = isNamed(c) ? labelFor(c) : (li.source === 'data' ? labelFor(c) : '');
+  const condPropsKey = 'condprops|' + state.activePolicyIri + '|' + termKey(rule) + '|' + termKey(c);
+  state.renderKeys.add(condPropsKey);
+  const condPropsExpanded = state.expanded.has(condPropsKey);
+  const labelHtml = !condLabel ? '' : (nodeTerm
+    ? '<button type="button" class="term" data-select="' + escAttr(selectKey(c)) + '" title="' + escAttr(condLabel) + '">' + esc(condLabel) + '</button>'
+    : '<span>' + esc(condLabel) + '</span>');
   let html = '<div class="cond-row' + (isSel ? ' selected' : '') + '">';
-  html += '<span class="cond-state ' + st.state + '" title="' + escAttr(metaState) + '"></span>';
-  html += '<div class="cond-body"><div class="cond-text">' + constraintExpressionHtml(c) + '</div><div class="cond-meta">';
-  if (nodeTerm) html += '<button type="button" class="btn ghost small" style="padding:1px 5px;min-height:20px;font-size:10.5px" data-select="' + escAttr(selectKey(c)) + '" aria-label="' + escAttr(T('Open Constraint ', 'Open Constraint ') + condLabel) + '">' + icon('chevron') + ' ' + esc(condLabel) + '</button>';
-  else html += '<span class="meta-text">' + esc(T('anonieme voorwaarde', 'blank node Constraint')) + '</span>';
-  html += issueBadgeHtml(getObjectIssues(c));
-  if (mk) html += markerBadge(mk);
-  html += '<span class="meta-text">' + esc(metaState) + '</span>';
-  if (nodeTerm && st.state !== 'exempt') {
-    const sources = realisationSourcesFor(c);
-    if (sources.length) html += '<span class="meta-text">· ' + sources.length + (sources.length === 1 ? T(' realisatie', ' realisation') : T(' realisaties', ' realisations')) + '</span>';
+  html += '<div class="cond-body">';
+  html += '<div class="cond-top"><div class="cond-title-line"><span class="cond-type">' + badge('Constraint', 'type') + '</span>'
+    + (labelHtml ? '<span class="cond-title">' + labelHtml + '</span>' : '')
+    + (mk ? markerBadge(mk) : '') + '</div>'
+    + '<div class="cond-top-actions"><button type="button" class="btn ghost small rule-expand" data-action="toggle-expand" data-key="' + escAttr(condPropsKey) + '" aria-expanded="' + condPropsExpanded + '" aria-label="' + escAttr(T('Eigenschappen', 'Properties')) + '" title="' + (condPropsExpanded ? T('Eigenschappen verbergen', 'Hide properties') : T('Eigenschappen tonen', 'Show properties')) + '">...</button></div></div>';
+  html += '<div class="cond-text cond-spec">' + constraintExpressionHtml(c) + '</div>';
+  if (condPropsExpanded) html += renderConstraintPropertiesHtml(c, rule);
+  html += '</div></div>';
+  return html;
+}
+
+function renderConstraintPropertiesHtml(c, rule) {
+  const quads = q(c, null, null).filter(qd => qd.predicate.value !== RDF_TYPE.value);
+  const groups = new Map();
+  for (const qd of quads) {
+    if (!groups.has(qd.predicate.value)) groups.set(qd.predicate.value, { pred: qd.predicate, values: [] });
+    groups.get(qd.predicate.value).values.push(qd.object);
   }
-  html += '</div></div></div>';
+  const stt = conditionState(c, rule);
+  const statusText = stt.state === 'realized' ? T('Gedekt', 'Covered') : stt.state === 'unrealized' ? T('Niet gedekt', 'Not covered') : (stt.text || T('Telt niet mee', 'Does not count'));
+  let html = '<div class="rule-props cond-props"><div class="rule-props-title">' + esc(T('Eigenschappen', 'Properties')) + ' <span class="summary-count">' + quads.length + '</span></div><div class="meta-grid">';
+  html += '<div class="meta-item"><div class="meta-label">' + esc(T('Realisatie', 'Realisation')) + '</div><div class="meta-value">' + esc(statusText) + '</div></div>';
+  for (const { pred, values } of groups.values()) {
+    const isConstraintPred = pred.value === ODRL.constraint.value || pred.value === ODRL.refinement.value;
+    const vals = values.map(v => {
+      if (isConstraintPred && isNodeTerm(v) && (isConstraintNode(v) || isLogicalConstraint(v))) return constraintExpressionHtml(v);
+      return termLink(v);
+    }).join(', ');
+    html += '<div class="meta-item"><div class="meta-label" title="' + escAttr(pred.value) + '">' + esc(propertyLabel(pred)) + '</div><div class="meta-value">' + vals + '</div></div>';
+  }
+  html += '</div></div>';
   return html;
 }
 
@@ -639,13 +858,13 @@ function renderHelpTab() {
         T('Klik op "Open bestand" of sleep een of meerdere Turtle-bestanden (.ttl) in het venster.', 'Click "Open file" or drag one or more Turtle files (.ttl) into the window.'),
         T('Maak links een nieuw beleid aan door de beleidssoort te kiezen en op + te klikken.', 'Create a new policy on the left by choosing the policy type and clicking +.'),
         T('Kies links een beleid om de regels in het midden te bekijken en te bewerken.', 'Choose a policy on the left to view and edit its rules in the middle.'),
-        T('Klik op een term om de eigenschappen rechts te bekijken en aan te passen.', 'Click a term to view and edit its properties on the right.'),
+        T('Klik op "Bewerken" of op een term om het bewerkingsvenster te openen en eigenschappen aan te passen.', 'Click "Edit" or a term to open the edit window and change properties.'),
         T('Klik op "Bron" om de Turtle-tekst direct te bewerken. Met "Download" sla je het project op als Turtle-bestand.', 'Click "Source" to edit the Turtle text directly. Use "Download" to save the project as a Turtle file.')
       ]
     },
     {
       title: T('Weergaven en eigenschappen', 'Views and properties'),
-      summary: T('Het middenscherm toont het beleid; rechts staan de eigenschappen van het geselecteerde object.', 'The middle screen shows the policy; the right panel shows the properties of the selected object.'),
+      summary: T('Het middenscherm toont het beleid; via Bewerken open je een pop-up met de eigenschappen van het geselecteerde object.', 'The middle screen shows the policy; click Edit to open a pop-up with the properties of the selected object.'),
       lines: [
         T('Beleid: de documentweergave met beleidsgegevens, regels, voorwaarden en status.', 'Policy: the document view with policy metadata, rules, constraints and status.'),
         T('Bron: de Turtle-bron van de geladen graaf. Pas wijzigingen toe om de graaf opnieuw te lezen.', 'Source: the Turtle source of the loaded graph. Apply changes to re-read the graph.'),
@@ -683,7 +902,13 @@ function renderHelpTab() {
       + b.lines.map(line => '<div class="check-line"><span class="bullet"></span><span>' + esc(line) + '</span></div>').join('')
       + '</div></div></div></section>';
   });
-  html += '</div></div>';
+  html += '</div>';
+  html += '<div class="help-contact"><h2>' + esc(T('Contact', 'Contact')) + '</h2>'
+    + '<div>Danny Greefhorst</div>'
+    + '<div><a class="form-link" href="mailto:dgreefhorst@archixl.nl">dgreefhorst@archixl.nl</a></div>'
+    + '<div><a class="form-link" href="https://github.com/dgreefhorst/ODRL-Editor" target="_blank" rel="noopener noreferrer">GitHub: dgreefhorst/ODRL-Editor</a></div>'
+    + '</div>';
+  html += '</div>';
   return html;
 }
 
@@ -725,7 +950,8 @@ function renderInspector() {
   if (!el) return;
   const selected = state.selectedIri;
   if (!selected) {
-    el.innerHTML = '<div class="insp-head"><div><div class="insp-kicker">' + esc(T('Eigenschappen', 'Properties')) + '</div></div></div>';
+    el.innerHTML = '<div class="insp-head"><div><div class="insp-kicker">' + esc(T('Eigenschappen', 'Properties')) + '</div></div>'
+      + '<button type="button" class="btn ghost small insp-close" data-action="edit-close" aria-label="' + escAttr(T('Sluit eigenschappen', 'Close Properties')) + '">' + icon('x') + '</button></div>';
     return;
   }
   const node = termFromSelection(selected);
@@ -735,19 +961,47 @@ function renderInspector() {
   const formShapeForKind = (!policy && !rule && !constraint) ? findFormShape(node) : null;
   const kind = policy ? T('Beleid', 'Policy') : rule ? T('Regel', 'Rule') : constraint ? T('Voorwaarde', 'Constraint') : formShapeForKind ? T('Domeinknoop', 'Domain node') : (isBlank(node) ? T('Knoop', 'Node') : T('Begrip', 'Concept'));
   const titleInfo = labelInfo(node, { preferTitle: policy });
-  const titleText = isBlank(node) && titleInfo.source === 'blank' ? T('Anonieme knoop', 'Blank node') : titleInfo.text;
-  const iriLine = isBlank(node) ? '_:' + node.value + ' · ' + T('anonieme knoop', 'blank node') : (compactIri(node.value) + (compactIri(node.value) !== node.value ? ' · ' + node.value : ''));
-  let html = '<div class="insp-head"><div><div class="insp-kicker">' + esc(T('Eigenschappen', 'Properties')) + ' · ' + esc(kind) + '</div>'
-    + '<div class="insp-title">' + esc(titleText) + '</div>'
-    + '<div class="insp-iri">' + esc(iriLine) + '</div></div>'
-    + '<button type="button" class="btn ghost small insp-close" data-action="toggle-inspector" aria-label="' + escAttr(T('Sluit eigenschappen', 'Close Properties')) + '">' + icon('x') + '</button></div>';
-  html += renderObjectIssuesSection(node);
+  const draftHere = !!(state.createDraft && state.createDraft.iri === node.value);
+  const hasDataLabel = titleInfo.source === 'data' || titleInfo.source === 'bundle';
+  const titleText = draftHere && !hasDataLabel ? state.createDraft.title : titleInfo.text;
+  const closeLabel = state.createDraft ? T('Annuleren', 'Cancel') : T('Sluit eigenschappen', 'Close Properties');
+  let typeBadges = '';
+  if (policy) typeBadges = policyTypeBadge(policyTypeOf(node));
+  else if (rule) typeBadges = ruleTypeBadge(ruleTypeOf(node) || 'permission');
+  else if (constraint) typeBadges = badge('Constraint', 'type');
+  else {
+    const ts = typesOf(node).filter(isNamed);
+    typeBadges = ts.length ? ts.map(t => badge(labelFor(t), 'type')).join(' ') : badge(kind, 'neutral');
+  }
+  let html = '<div class="insp-head"><div class="insp-head-main">';
+  html += '<div class="insp-title-row"><div class="insp-title">' + esc(titleText) + '</div>'
+    + '<div class="insp-kicker">' + typeBadges + '</div></div>';
+  if (isNamed(node)) {
+    const iriKey = keyFor('iri', node);
+    const autoIri = draftHere && state.createDraft.autoIri;
+    html += '<div class="field insp-iri-field"><label for="' + escAttr(iriKey) + '">IRI</label>'
+      + '<input id="' + escAttr(iriKey) + '" type="text" data-rename-input="' + escAttr(selectKey(node)) + '" value="' + escAttr(autoIri ? '' : node.value) + '"' + (autoIri ? ' placeholder="' + escAttr(T('leeg = automatisch gegenereerd', 'empty = generated automatically')) + '"' : '') + ' spellcheck="false" aria-label="IRI">'
+      + '</div>';
+  }
+  html += '</div>'
+    + '<button type="button" class="btn ghost small insp-close" data-action="edit-close" aria-label="' + escAttr(closeLabel) + '">' + icon('x') + '</button></div>';
   if (policy) html += renderPolicyInspector(node);
   else if (rule) html += renderRuleInspector(node);
   else if (constraint) html += renderConstraintInspector(node);
   else html += renderNodeInspector(node);
-  html += renderGenericPropertiesSection(node);
+  if (!rule) {
+    html += renderReferencesSection(node);
+    html += renderGenericPropertiesSection(node);
+  }
+  if (isBlank(node)) html += renderBlankTurtleSection(node);
   html += renderObjectActions(node);
+  html += renderObjectIssuesSection(node);
+  if (state.createDraft && draftHere) {
+    html += '<div class="insp-section create-node-footer"><div class="insp-actions create-node-actions">'
+      + '<button type="button" class="btn solid" data-action="create-node-confirm">' + esc(T('Aanmaken', 'Create')) + '</button>'
+      + '<button type="button" class="btn ghost" data-action="create-node-cancel">' + esc(T('Annuleren', 'Cancel')) + '</button>'
+      + '</div></div>';
+  }
   el.innerHTML = html;
 }
 
@@ -758,12 +1012,13 @@ function keyFor(kind, node, extra) {
 function renderLabelDefinitionFields(node, opts) {
   const o = opts || {};
   const policyLike = o.policyLike;
+  const draftHere = !!(state.createDraft && state.createDraft.iri === node.value);
   const currentLabel = getLabelInData(node, state.lang);
   const currentDef = getDefinitionInData(node, state.lang);
   const li = labelInfo(node, { lang: state.lang, preferTitle: policyLike });
   const di = definitionInfo(node, { lang: state.lang, preferDescription: policyLike });
   let html = '';
-  if (li.source === 'none' || (li.source === 'blank' && isBlank(node))) {
+  if (!draftHere && (li.source === 'none' || (li.source === 'blank' && isBlank(node)))) {
     html += '<div class="insp-warn">' + esc(T('Geen label gevonden voor dit object. Vul hieronder een label in de gekozen taal in, zodat een lezer gewone woorden ziet in plaats van een IRI of anonieme knoop.', 'No label found for this object. Enter a label below in the selected language so a reader sees normal words instead of an IRI or blank node.')) + '</div>';
   } else if (li.source === 'bundle') {
     html += '<div class="explain-box"><div class="explain-label">' + esc(T('Standaardlabel (ODRL-kernbundel)', 'Default label (ODRL core bundle)')) + '</div>' + esc(li.text) + (di.text ? '<div class="origin">' + esc(di.text) + '</div>' : '') + '</div>';
@@ -789,75 +1044,107 @@ function renderTermExplanation(node) {
 function renderPolicyInspector(policy) {
   const vi = policyVersionInfo(policy);
   const typeNode = policyTypeOf(policy);
-  const assigners = objects(policy, ODRL.assigner).map(t => compactIri(t.value)).filter(Boolean);
-  const assignees = objects(policy, ODRL.assignee).map(t => compactIri(t.value)).filter(Boolean);
+  const assigners = objects(policy, ODRL.assigner).filter(isNamed);
+  const assignees = objects(policy, ODRL.assignee).filter(isNamed);
   const targets = objects(policy, ODRL.target).filter(isNamed);
   const issued = objectFirst(policy, DCT_ISSUED);
   const from = objectFirst(policy, SCHEMA_VALID_FROM);
   const through = objectFirst(policy, SCHEMA_VALID_THROUGH);
   const dateVal = (t) => t && isLiteral(t) ? t.value.slice(0, 10) : '';
   let html = '';
-  html += '<div class="insp-section"><h3>' + esc(T('Titel en omschrijving', 'Title and description')) + '</h3>' + renderLabelDefinitionFields(policy, { policyLike: true }) + '</div>';
-  html += '<div class="insp-section"><h3>' + esc(T('Partijen en geldigheid', 'Parties and validity')) + '</h3>';
+  html += '<div class="insp-section">' + renderLabelDefinitionFields(policy, { policyLike: true }) + renderSingleValueFieldsHtml(policy) + '</div>';
+  html += '<div class="insp-section no-divider no-pad-bottom"><div class="field-grid">';
   const policyTypeChoices = NEW_POLICY_TYPES.map(t => { const info = newPolicyTypeInfo(t.key); return [info.type.value, info.label]; });
   if (typeNode && !policyTypeChoices.some(x => x[0] === typeNode.value)) policyTypeChoices.push([typeNode.value, policyTypeLabel(typeNode)]);
   html += '<div class="field"><label for="' + escAttr(keyFor('policy-type', policy)) + '">' + esc(T('Beleidssoort', 'Policy type')) + '</label><select id="' + escAttr(keyFor('policy-type', policy)) + '" data-edit="policy-type" data-key="' + escAttr(keyFor('policy-type', policy)) + '" data-node="' + escAttr(selectKey(policy)) + '">'
     + policyTypeChoices.map(([v, label]) => '<option value="' + escAttr(v) + '"' + (typeNode && typeNode.value === v ? ' selected' : '') + '>' + esc(label) + '</option>').join('')
     + '</select></div>';
-  html += '<div class="field"><label for="' + escAttr(keyFor('assigner', policy)) + '">' + esc(T('Aanbieder', 'Assigner')) + '</label><input id="' + escAttr(keyFor('assigner', policy)) + '" data-edit="iri-single" data-key="' + escAttr(keyFor('assigner', policy)) + '" data-node="' + escAttr(selectKey(policy)) + '" data-pred="' + escAttr(ODRL.assigner.value) + '" list="dl-parties" type="text" value="' + escAttr(assigners[0] || '') + '" placeholder="' + escAttr(T('Kies of typ een partij-IRI', 'Choose or enter a Party IRI')) + '"></div>';
-  html += '<div class="field"><label for="' + escAttr(keyFor('assignee', policy)) + '">' + esc(T('Afnemer', 'Assignee')) + '</label><input id="' + escAttr(keyFor('assignee', policy)) + '" data-edit="iri-single" data-key="' + escAttr(keyFor('assignee', policy)) + '" data-node="' + escAttr(selectKey(policy)) + '" data-pred="' + escAttr(ODRL.assignee.value) + '" list="dl-parties" type="text" value="' + escAttr(assignees[0] || '') + '" placeholder="' + escAttr(T('Optioneel', 'Optional')) + '"></div>';
-  html += '<div class="field"><label for="' + escAttr(keyFor('target', policy)) + '">' + esc(T('Doelobject', 'Target')) + '</label><input id="' + escAttr(keyFor('target', policy)) + '" data-edit="iri-single" data-key="' + escAttr(keyFor('target', policy)) + '" data-node="' + escAttr(selectKey(policy)) + '" data-pred="' + escAttr(ODRL.target.value) + '" list="dl-assets" type="text" value="' + escAttr(targets[0] ? compactIri(targets[0].value) : '') + '" placeholder="' + escAttr(T('Dataset of asset', 'Dataset or Asset')) + '"></div>';
+  html += '<div class="field"><label for="' + escAttr(keyFor('assigner', policy)) + '">' + esc(T('Aanbieder', 'Assigner')) + '</label>'
+    + referenceSelectHtml(policy, ODRL.assigner.value, assigners[0] || null, keyFor('assigner', policy), 'iri-single') + '</div>';
+  html += '<div class="field"><label for="' + escAttr(keyFor('assignee', policy)) + '">' + esc(T('Afnemer', 'Assignee')) + '</label>'
+    + referenceSelectHtml(policy, ODRL.assignee.value, assignees[0] || null, keyFor('assignee', policy), 'iri-single') + '</div>';
+  html += '<div class="field"><label for="' + escAttr(keyFor('target', policy)) + '">' + esc(T('Doelobject', 'Target')) + '</label>'
+    + referenceSelectHtml(policy, ODRL.target.value, targets[0] || null, keyFor('target', policy), 'iri-single') + '</div>';
   html += '<div class="field-row">'
     + '<div class="field"><label for="' + escAttr(keyFor('issued', policy)) + '">' + esc(T('Vastgesteld', 'Issued')) + '</label><input id="' + escAttr(keyFor('issued', policy)) + '" type="date" data-edit="date" data-key="' + escAttr(keyFor('issued', policy)) + '" data-node="' + escAttr(selectKey(policy)) + '" data-pred="' + escAttr(DCT_ISSUED.value) + '" value="' + escAttr(dateVal(issued)) + '"></div>'
     + '<div class="field"><label for="' + escAttr(keyFor('from', policy)) + '">' + esc(T('Geldig vanaf', 'Valid from')) + '</label><input id="' + escAttr(keyFor('from', policy)) + '" type="date" data-edit="date" data-key="' + escAttr(keyFor('from', policy)) + '" data-node="' + escAttr(selectKey(policy)) + '" data-pred="' + escAttr(SCHEMA_VALID_FROM.value) + '" value="' + escAttr(dateVal(from)) + '"></div>'
     + '</div>';
   html += '<div class="field"><label for="' + escAttr(keyFor('through', policy)) + '">' + esc(T('Geldig tot', 'Valid until')) + '</label><input id="' + escAttr(keyFor('through', policy)) + '" type="date" data-edit="date" data-key="' + escAttr(keyFor('through', policy)) + '" data-node="' + escAttr(selectKey(policy)) + '" data-pred="' + escAttr(SCHEMA_VALID_THROUGH.value) + '" value="' + escAttr(dateVal(through)) + '"><span class="help">' + esc(T('Laat leeg zolang deze versie geldt. De status wordt uit deze datums berekend.', 'Leave empty while this version is valid. The status is calculated from these dates.')) + '</span></div>';
-  html += '</div>';
+  html += '</div></div>';
 
-  html += '<div class="insp-section"><h3>' + esc(T('Versie', 'Version')) + ' <span class="hint">' + (vi.status ? versionStatusMeta(vi.status).label : '') + '</span></h3>';
-  if (vi.status) html += '<div class="status-summary" style="margin-bottom:12px">' + statusBadgeForPolicy(vi.status) + '</div>';
-  const identity = objectFirst(policy, PROV_SPECIALIZATION);
+  html += '<div class="insp-section no-border">';
+  html += '<div class="version-status-row">' + (vi.status ? statusBadgeForPolicy(vi.status) : '')
+    + (state.createDraft ? '' : '<button type="button" class="btn ghost small" data-action="new-version">' + icon('plus') + ' ' + esc(T('Nieuwe versie maken', 'Create new version')) + '</button>') + '</div>';
   html += '<div class="prop-list">';
-  html += '<div class="prop-row"><span class="p">' + esc(T('Type', 'Type')) + '</span><span class="v">' + policyTypeBadge(typeNode) + '</span></div>';
-  if (isNodeTerm(identity)) html += '<div class="prop-row"><span class="p">' + esc(T('Identiteit', 'Identity')) + '</span><span class="v">' + termLink(identity, { preferTitle: true }) + '</span></div>';
-  const prevs = objects(policy, PROV_REVISION).filter(isNamed);
-  if (prevs.length) html += '<div class="prop-row"><span class="p">' + esc(T('Vervangt', 'Replaces')) + '</span><span class="v">' + prevs.map(p => termLink(p, { preferTitle: true })).join(', ') + '</span></div>';
   const nexts = subjects(PROV_REVISION, policy).filter(isNamed).filter(p => p.value !== policy.value);
-  if (nexts.length) html += '<div class="prop-row"><span class="p">' + esc(T('Opgevolgd door', 'Superseded by')) + '</span><span class="v">' + nexts.map(p => termLink(p, { preferTitle: true })).join(', ') + '</span></div>';
+  if (nexts.length) html += '<div class="prop-row"><span class="p">' + esc(T('Opgevolgd door', 'Superseded by')) + '</span><span class="v">' + nexts.map(p => policyLink(p, { preferTitle: true })).join(', ') + '</span></div>';
   html += '</div>';
-  html += '<div class="insp-actions"><button type="button" class="btn ghost" data-action="new-version">' + icon('plus') + ' ' + esc(T('Nieuwe versie maken', 'Create new version')) + '</button></div>';
-  html += '<p class="insp-note" style="margin-top:10px">' + esc(T('Een nieuwe versie kopieert de policy naar een nieuwe IRI, verwijst met prov:specializationOf naar dezelfde identiteit en met prov:wasRevisionOf naar deze versie, en sluit de geldigheid van deze versie af op vandaag.', 'A new version copies the Policy to a new IRI, links to the same identity with prov:specializationOf and to this version with prov:wasRevisionOf, and closes the validity of this version today.')) + '</p>';
+  if (!state.createDraft) html += '<p class="insp-note" style="margin-top:10px">' + esc(T('Een nieuwe versie kopieert de policy naar een nieuwe IRI, verwijst met prov:specializationOf naar dezelfde identiteit en met prov:wasRevisionOf naar deze versie, en sluit de geldigheid van deze versie af op vandaag.', 'A new version copies the Policy to a new IRI, links to the same identity with prov:specializationOf and to this version with prov:wasRevisionOf, and closes the validity of this version today.')) + '</p>';
   html += '</div>';
 
   // relations
-  const outLinks = objects(policy, PROV_DERIVED).filter(x => isNamed(x) && isPolicyNode(x));
-  const inLinks = subjects(PROV_DERIVED, policy).filter(x => isNamed(x) && isPolicyNode(x)).filter(x => x.value !== policy.value);
-  html += '<div class="insp-section"><h3>' + esc(T('Beleidsrelaties', 'Policy relations')) + '</h3>';
+  const outLinks = objects(policy, PROV_DERIVED).filter(x => isNamed(x));
+  const inLinks = subjects(PROV_DERIVED, policy).filter(x => isNamed(x)).filter(x => x.value !== policy.value);
+  html += '<div class="insp-section"><h3>' + esc(T('Beleidsrelaties', 'Policy relations')) + ' <span class="hint">' + (outLinks.length + inLinks.length) + '</span></h3>';
   if (!outLinks.length && !inLinks.length) html += '<p class="insp-empty">' + esc(T('Geen links naar andere policies.', 'No links to other Policies.')) + '</p>';
   else {
-    html += '<div class="relation-list">';
+    html += '<div class="ref-list">';
     for (const t of outLinks) {
-      const meaning = policyLinkMeaning(policyTypeOf(policy).value, policyTypeOf(t).value);
-      html += '<div class="relation-line">' + icon('arrow') + esc(T('Afgeleid van ', 'Derived from ')) + termLink(t, { preferTitle: true }) + (meaning ? '<span class="relation-meaning">· ' + esc(meaning) + '</span>' : '') + '</div>';
+      const fromT = policyTypeOf(policy), toT = policyTypeOf(t);
+      const meaning = fromT && toT ? policyLinkMeaning(fromT.value, toT.value) : null;
+      html += refRowHtml({
+        subjectKey: selectKey(policy), predIri: PROV_DERIVED.value, objectKey: selectKey(t),
+        valueHtml: esc(T('Afgeleid van ', 'Derived from ')) + policyLink(t, { preferTitle: true }) + (meaning ? ' <span class="relation-meaning">· ' + esc(meaning) + '</span>' : '')
+      });
     }
     for (const s of inLinks) {
-      const meaning = policyLinkMeaning(policyTypeOf(s).value, policyTypeOf(policy).value);
-      html += '<div class="relation-line">' + icon('arrow') + termLink(s, { preferTitle: true }) + ' ' + esc(T('is hiervan afgeleid', 'is derived from this')) + (meaning ? '<span class="relation-meaning">· ' + esc(meaning) + '</span>' : '') + '</div>';
+      const fromT = policyTypeOf(s), toT = policyTypeOf(policy);
+      const meaning = fromT && toT ? policyLinkMeaning(fromT.value, toT.value) : null;
+      html += refRowHtml({
+        subjectKey: selectKey(s), predIri: PROV_DERIVED.value, objectKey: selectKey(policy), editObject: selectKey(s),
+        valueHtml: policyLink(s, { preferTitle: true }) + ' ' + esc(T('is hiervan afgeleid', 'is derived from this')) + (meaning ? ' <span class="relation-meaning">· ' + esc(meaning) + '</span>' : '')
+      });
     }
     html += '</div>';
   }
+  const relCandidates = getNamedNodes().filter(t => isNamed(t) && isPolicyNode(t) && t.value !== policy.value)
+    .sort((a, b) => referenceLabel(a).localeCompare(referenceLabel(b), 'nl'));
+  html += '<div class="ref-add" data-node="' + escAttr(selectKey(policy)) + '">'
+    + '<div class="triple-add-title">' + esc(T('Beleidsrelatie toevoegen', 'Add policy relation')) + '</div>'
+    + '<div class="triple-add-row">'
+    + '<select class="triple-add-value" data-role="add-rel-value" aria-label="' + escAttr(T('Andere policy', 'Other Policy')) + '">'
+    + '<option value="" selected>' + esc(T('— kies policy —', '— choose Policy —')) + '</option>'
+    + relCandidates.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(referenceLabel(t)) + '</option>').join('')
+    + '<option value="__new__">' + esc(T('＋ Nieuw object aanmaken…', '＋ Create new object…')) + '</option>'
+    + '</select>'
+    + '</div>'
+    + '<button type="button" class="btn ghost small" data-action="add-policy-relation">' + icon('plus') + ' ' + esc(T('Beleidsrelatie toevoegen', 'Add policy relation')) + '</button>'
+    + '</div>';
   html += '</div>';
 
   // rules in this policy
   const rules = getRuleLinks(policy);
-  html += '<div class="insp-section"><h3>' + esc(T('Regels', 'Rules')) + ' <span class="hint">' + rules.length + '</span></h3>';
+  html += '<div class="insp-section">';
   if (!rules.length) html += '<p class="insp-empty">' + esc(T('Dit beleid heeft nog geen regels.', 'This Policy has no Rules yet.')) + '</p>';
   else {
-    html += '<div class="constraint-list">';
-    for (const item of rules) {
-      html += '<button type="button" class="constraint-line' + (state.selectedIri === (isNamed(item.rule) ? item.rule.value : '') ? ' selected' : '') + '" data-select="' + escAttr(isNamed(item.rule) ? item.rule.value : '') + '"><span class="open">' + icon('chevron') + '</span><span class="body">' + ruleTypeBadge(item.kind) + ' <span class="label">' + esc(labelFor(item.rule)) + '</span></span></button>';
+    const groups = [
+      { kind: 'permission', title: T('Toestemmingen', 'Permissions') },
+      { kind: 'prohibition', title: T('Verboden', 'Prohibitions') },
+      { kind: 'duty', title: T('Plichten', 'Duties') }
+    ];
+    for (const g of groups) {
+      const items = rules.filter(it => it.kind === g.kind);
+      if (!items.length) continue;
+      html += '<div class="ref-group"><div class="ref-group-title">' + esc(g.title) + '</div><div class="ref-list">';
+      for (const item of items) {
+        const linkPred = RULE_LINK_PREDS.find(p => hasQuad(policy, p, item.rule)) || POLICY_LINK_FOR_TYPE[item.kind] || ODRL.permission;
+        html += refRowHtml({
+          subjectKey: selectKey(policy), predIri: linkPred.value, objectKey: selectKey(item.rule),
+          valueHtml: termLink(item.rule)
+        });
+      }
+      html += '</div></div>';
     }
-    html += '</div>';
   }
   html += '<div class="add-rule-bar" style="margin-top:12px">'
     + '<button type="button" class="btn ghost small" data-action="add-rule" data-rule-kind="permission">' + icon('plus') + ' ' + esc(T('Toestemming', 'Permission')) + '</button>'
@@ -876,26 +1163,28 @@ function renderRuleInspector(rule) {
   const dims = getDimensions();
   const st = computeRuleStatus(rule);
   let html = '';
-  html += '<div class="insp-section"><h3>' + esc(T('Regel', 'Rule')) + '</h3>' + renderLabelDefinitionFields(rule) + '</div>';
+  html += '<div class="insp-section">' + renderLabelDefinitionFields(rule) + renderSingleValueFieldsHtml(rule) + '</div>';
 
-  html += '<div class="insp-section"><h3>' + esc(T('Eigenschappen', 'Properties')) + '</h3>';
+  html += '<div class="insp-section"><div class="field-grid">';
   html += '<div class="field"><label for="' + escAttr(keyFor('rule-type', rule)) + '">' + esc(T('Type regel', 'Rule type')) + '</label><select id="' + escAttr(keyFor('rule-type', rule)) + '" data-edit="rule-type" data-key="' + escAttr(keyFor('rule-type', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '">'
     + '<option value="permission"' + (kind === 'permission' ? ' selected' : '') + '>' + esc(T('Toestemming', 'Permission')) + '</option>'
     + '<option value="prohibition"' + (kind === 'prohibition' ? ' selected' : '') + '>' + esc(T('Verbod', 'Prohibition')) + '</option>'
     + '<option value="duty"' + (kind === 'duty' ? ' selected' : '') + '>' + esc(T('Plicht', 'Duty')) + '</option></select></div>';
 
-  html += '<div class="field"><label for="' + escAttr(keyFor('rule-assignee', rule)) + '">' + esc(T('Afnemer', 'Assignee')) + '</label><input id="' + escAttr(keyFor('rule-assignee', rule)) + '" type="text" list="dl-parties" data-edit="iri-single" data-key="' + escAttr(keyFor('rule-assignee', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '" data-pred="' + escAttr(ODRL.assignee.value) + '" value="' + escAttr(assignees[0] ? compactIri(assignees[0].value) : '') + '" placeholder="' + escAttr(T('Doelgroep of partij', 'Party collection or Party')) + '"></div>';
+  html += '<div class="field"><label for="' + escAttr(keyFor('rule-assignee', rule)) + '">' + esc(T('Afnemer', 'Assignee')) + '</label>'
+    + referenceSelectHtml(rule, ODRL.assignee.value, assignees[0] || null, keyFor('rule-assignee', rule), 'iri-single') + '</div>';
 
   const actionOptions = getActionOptions(ai.core);
   html += '<div class="field"><label for="' + escAttr(keyFor('rule-action', rule)) + '">' + esc(T('Actie', 'Action')) + '</label><select id="' + escAttr(keyFor('rule-action', rule)) + '" data-edit="rule-action" data-key="' + escAttr(keyFor('rule-action', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '">'
     + actionOptions.map(o => '<option value="' + escAttr(o.value) + '"' + (o.selected ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('')
     + '</select></div>';
 
-  html += '<div class="field"><label for="' + escAttr(keyFor('rule-target', rule)) + '">' + esc(T('Doelobject', 'Target')) + '</label><input id="' + escAttr(keyFor('rule-target', rule)) + '" type="text" list="dl-assets" data-edit="iri-single" data-key="' + escAttr(keyFor('rule-target', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '" data-pred="' + escAttr(ODRL.target.value) + '" value="' + escAttr(targets[0] ? compactIri(targets[0].value) : '') + '" placeholder="' + escAttr(T('Asset of collectie', 'Asset or collection')) + '"></div>';
-  html += '</div>';
+  html += '<div class="field"><label for="' + escAttr(keyFor('rule-target', rule)) + '">' + esc(T('Doelobject', 'Target')) + '</label>'
+    + referenceSelectHtml(rule, ODRL.target.value, targets[0] || null, keyFor('rule-target', rule), 'iri-single') + '</div>';
+  html += '</div></div>';
 
   if (dims.length) {
-    html += '<div class="insp-section"><h3>' + esc(T('Dimensies', 'Dimensions')) + ' <span class="hint">qb:DimensionProperty</span></h3>';
+    html += '<div class="insp-section">';
     for (const dim of dims) {
       const dv = getDimensionValue(rule, dim.iri);
       const cands = getDimensionValueCandidates(dim.iri);
@@ -912,6 +1201,7 @@ function renderRuleInspector(rule) {
     html += '</div>';
   }
 
+  html += renderGenericPropertiesSection(rule);
   const conditions = getRuleConditions(rule);
   html += '<div class="insp-section"><h3>' + esc(T('Voorwaarden', 'Constraints')) + ' <span class="hint">' + conditions.length + '</span></h3>';
   if (!conditions.length) html += '<p class="insp-empty">' + esc(T('Geen voorwaarden op deze regel.', 'No Constraints on this Rule.')) + '</p>';
@@ -920,15 +1210,24 @@ function renderRuleInspector(rule) {
     for (const c of conditions) {
       const mk = markerOf(c);
       const nodeTerm = isNodeTerm(c);
-      const condLabel = isNamed(c) ? labelFor(c) : (labelInfo(c).source === 'data' ? labelFor(c) : T('Anonieme voorwaarde', 'Blank node Constraint'));
-      html += '<button type="button" class="constraint-line' + (nodeTerm && state.selectedIri === selectKey(c) ? ' selected' : '') + '"' + (nodeTerm ? ' data-select="' + escAttr(selectKey(c)) + '"' : ' disabled') + '><span class="open">' + icon('chevron') + '</span><span class="body">'
-        + '<span class="label">' + esc(condLabel) + '</span>'
-        + (mk ? ' ' + markerBadge(mk) : '') + '<br><span class="value">' + constraintExpressionHtml(c) + '</span></span></button>';
+      const condKey = selectKey(c);
+      const isBlankCond = isBlank(c);
+      const condLabel = isNamed(c) ? labelFor(c) : (labelInfo(c).source === 'data' ? labelFor(c) : '');
+      html += '<div class="constraint-item"><div class="constraint-item-row">';
+      html += '<div class="constraint-line' + (nodeTerm && state.selectedIri === condKey ? ' selected' : '') + '"><span class="open">' + icon('chevron') + '</span><span class="body">'
+        + (condLabel ? '<button type="button" class="term label" data-select="' + escAttr(condKey) + '">' + esc(condLabel) + '</button>' : '')
+        + (mk ? ' ' + markerBadge(mk) : '') + ((condLabel || mk) ? '<br>' : '') + '<span class="value">' + constraintExpressionHtml(c) + '</span></span></div>';
+      if (isBlankCond) html += '<button type="button" class="btn ghost small" data-action="blank-turtle-open" data-node="' + escAttr(condKey) + '">' + esc(T('Bewerken', 'Edit')) + '</button>';
+      html += '</div>';
+      if (isBlankCond && state.blankTurtleNode === condKey) html += '<div class="constraint-turtle">' + renderBlankTurtleEditorHtml() + '</div>';
+      html += '</div>';
     }
     html += '</div>';
   }
   html += '<div class="insp-actions"><button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde toevoegen', 'Add Constraint')) + '</button></div>';
   html += '</div>';
+
+  html += renderReferencesSection(rule);
 
   html += '<div class="insp-section"><h3>' + esc(T('Realisatie', 'Realisation')) + ' <span class="hint">' + esc(T('berekend', 'computed')) + '</span></h3>';
   if (st) {
@@ -940,9 +1239,9 @@ function renderRuleInspector(rule) {
     } else {
       html += '<div class="status-summary">';
       const sources = realisationSourcesFor(rule);
-      html += '<div class="status-line ' + (st.ruleRealized ? 'realized' : 'unrealized') + '"><span class="icon">' + icon(st.ruleRealized ? 'check' : 'x') + '</span><span><strong>' + esc(T('Regel zelf:', 'Rule itself:')) + '</strong> ' + (st.ruleRealized ? esc(T('gerealiseerd door ', 'realised by ')) : esc(T('nog niet gerealiseerd', 'not yet realised'))) + (sources.length ? sources.map(s => termLink(s)).join(', ') : '') + '</span></div>';
+      html += '<div class="status-line ' + (st.ruleRealized ? 'realized' : 'unrealized') + '"><span><strong>' + esc(T('Regel zelf:', 'Rule itself:')) + '</strong> ' + (st.ruleRealized ? esc(T('gerealiseerd door ', 'realised by ')) : esc(T('nog niet gerealiseerd', 'not yet realised'))) + (sources.length ? sources.map(s => termLink(s)).join(', ') : '') + '</span></div>';
       for (const d of st.details) {
-        html += '<div class="status-line ' + (d.realized ? 'realized' : 'unrealized') + '"><span class="icon">' + icon(d.realized ? 'check' : 'x') + '</span><span>' + termLink(d.node) + ': ' + esc(d.realized ? T('gedekt', 'covered') : T('niet gedekt', 'not covered')) + '</span></div>';
+        html += '<div class="status-line ' + (d.realized ? 'realized' : 'unrealized') + '"><span>' + termLink(d.node) + ': ' + esc(d.realized ? T('gedekt', 'covered') : T('niet gedekt', 'not covered')) + '</span></div>';
       }
       html += '</div>';
       html += '<p class="insp-note" style="margin-top:10px">' + esc(T('Status = volledig als de regel zelf én alle meetellende benoemde voorwaarden gedekt zijn; deels als één van beide; niet als geen van beide. Anonieme voorwaarden en voorwaarden met een marker tellen niet mee.', 'Status = full when the Rule itself and all counting named Constraints are covered; partial when one of both is covered; none when neither is. Blank node Constraints and Constraints with a marker do not count.')) + '</p>';
@@ -954,7 +1253,7 @@ function renderRuleInspector(rule) {
 
   const sharedWith = policiesHavingRule(rule);
   html += '<div class="insp-section"><h3>' + esc(T('Hergebruik', 'Reuse')) + '</h3>';
-  if (sharedWith.length > 1) html += '<p class="insp-note">' + esc(T('Deze regel is dezelfde IRI-knoop in ', 'This Rule is the same IRI node in ')) + sharedWith.length + T(' policies: ', ' Policies: ') + sharedWith.map(p => termLink(p, { preferTitle: true })).join(', ') + esc(T('. Wijzigingen gelden in al die policies.', '. Changes apply to all those Policies.')) + '</p>';
+  if (sharedWith.length > 1) html += '<p class="insp-note">' + esc(T('Deze regel is dezelfde IRI-knoop in ', 'This Rule is the same IRI node in ')) + sharedWith.length + T(' policies: ', ' Policies: ') + sharedWith.map(p => policyLink(p, { preferTitle: true })).join(', ') + esc(T('. Wijzigingen gelden in al die policies.', '. Changes apply to all those Policies.')) + '</p>';
   else html += '<p class="insp-note">' + esc(T('Deze regel hangt in één policy. Gebruik dezelfde IRI in een andere policy om hem te delen.', 'This Rule belongs to one Policy. Use the same IRI in another Policy to share it.')) + '</p>';
   html += '<div class="insp-actions">'
     + '<button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde toevoegen', 'Add Constraint')) + '</button>'
@@ -980,7 +1279,7 @@ function renderConstraintInspector(c) {
   const logical = isLogicalConstraint(c);
   const parents = rulesReferencingCondition(c);
   let html = '';
-  html += '<div class="insp-section"><h3>' + esc(T('Voorwaarde', 'Constraint')) + '</h3>' + renderLabelDefinitionFields(c) + '</div>';
+  html += '<div class="insp-section"><h3>' + esc(T('Voorwaarde', 'Constraint')) + '</h3>' + renderLabelDefinitionFields(c) + renderSingleValueFieldsHtml(c) + '</div>';
 
   if (logical) {
     html += '<div class="insp-section"><h3>' + esc(T('Logische voorwaarde', 'Logical Constraint')) + '</h3>';
@@ -1006,7 +1305,8 @@ function renderConstraintInspector(c) {
     const ros = objects(c, ODRL.rightOperand);
     const ro = ros[0] || null;
     html += '<div class="insp-section"><h3>' + esc(T('LeftOperand en Operator', 'LeftOperand and Operator')) + '</h3>';
-    html += '<div class="field"><label for="' + escAttr(keyFor('constraint-left', c)) + '">' + esc(T('LeftOperand', 'LeftOperand')) + '</label><input id="' + escAttr(keyFor('constraint-left', c)) + '" type="text" list="dl-leftoperands" data-edit="constraint-left" data-key="' + escAttr(keyFor('constraint-left', c)) + '" data-node="' + escAttr(selectKey(c)) + '" value="' + escAttr(lo && isNamed(lo) ? compactIri(lo.value) : lo ? String(lo.value) : '') + '" placeholder="' + escAttr(T('Kies of typ een LeftOperand', 'Choose or enter a LeftOperand')) + '"></div>';
+    html += '<div class="field"><label for="' + escAttr(keyFor('constraint-left', c)) + '">' + esc(T('LeftOperand', 'LeftOperand')) + '</label>'
+      + referenceSelectHtml(c, ODRL.leftOperand.value, lo && isNamed(lo) ? lo : null, keyFor('constraint-left', c), 'constraint-left', { noneOption: false }) + '</div>';
     if (lo && isNamed(lo)) html += renderTermExplanation(lo);
 
     const opOptions = getOperatorOptions(op);
@@ -1018,8 +1318,8 @@ function renderConstraintInspector(c) {
       const items = listItems(ro).map(x => isNamed(x) ? compactIri(x.value) : (isLiteral(x) ? x.value : String(x.value))).join('\n');
       html += '<textarea aria-label="' + escAttr(T('RightOperand', 'RightOperand')) + '" data-edit="constraint-right-list" data-key="' + escAttr(keyFor('constraint-right', c)) + '" data-node="' + escAttr(selectKey(c)) + '">' + esc(items) + '</textarea><span class="help">' + esc(T('Eén waarde per regel. De editor maakt er een RDF-lijst van.', 'One value per line. The editor creates an RDF list from it.')) + '</span>';
     } else if (ro && isNamed(ro)) {
-      html += '<input type="text" aria-label="' + escAttr(T('RightOperand', 'RightOperand')) + '" list="dl-values" data-edit="constraint-right-named" data-key="' + escAttr(keyFor('constraint-right', c)) + '" data-node="' + escAttr(selectKey(c)) + '" value="' + escAttr(compactIri(ro.value)) + '" placeholder="' + escAttr(T('IRI van een waarde', 'IRI of a value')) + '">';
-      html += '<span class="help">' + esc(T('De waarde is een IRI. Kies een begrip uit de graaf of typ een IRI.', 'The value is an IRI. Choose a concept from the graph or enter an IRI.')) + '</span>';
+      html += referenceSelectHtml(c, ODRL.rightOperand.value, ro, keyFor('constraint-right', c), 'constraint-right-named', { noneOption: false });
+      html += '<span class="help">' + esc(T('De waarde is een IRI. Kies een begrip uit de graaf.', 'The value is an IRI. Choose a concept from the graph.')) + '</span>';
     } else if (ro && isLiteral(ro)) {
       const dt = ro.datatype ? ro.datatype.value : '';
       html += '<div class="field-row">'
@@ -1130,12 +1430,14 @@ function renderNodeInspector(node) {
   const di = definitionInfo(node);
   const dataLabel = getLabelInData(node, state.lang);
   const dataDef = getDefinitionInData(node, state.lang);
+  const draftHere = !!(state.createDraft && state.createDraft.iri === node.value);
   let html = '';
-  html += '<div class="insp-section"><h3>' + esc(T('Naam en uitleg', 'Label and definition')) + '</h3>';
-  if (li.source === 'none') html += '<div class="insp-warn">' + esc(T('Geen label gevonden voor deze IRI. Vul een label in de gekozen taal in, zodat de term leesbaar wordt in plaats van een IRI.', 'No label found for this IRI. Enter a label in the selected language so the term is readable instead of an IRI.')) + '</div>';
+  html += '<div class="insp-section">';
+  if (!draftHere && li.source === 'none') html += '<div class="insp-warn">' + esc(T('Geen label gevonden voor deze IRI. Vul een label in de gekozen taal in, zodat de term leesbaar wordt in plaats van een IRI.', 'No label found for this IRI. Enter a label in the selected language so the term is readable instead of an IRI.')) + '</div>';
   html += renderLabelDefinitionFields(node);
+  html += renderSingleValueFieldsHtml(node);
   if (di.source === 'bundle' || (di.text && !dataDef)) html += '<div class="explain-box"><div class="explain-label">' + esc(T('Uitleg', 'Definition')) + '</div>' + esc(di.text) + (di.source === 'bundle' ? '<div class="origin">' + esc(T('Standaardlabelbundel ODRL-kerntermen', 'Default label bundle ODRL core terms')) + '</div>' : '') + '</div>';
-  else if (!di.text) html += '<p class="insp-note">' + esc(T('Nog geen definitie in de geladen graaf.', 'No definition in the loaded graph yet.')) + '</p>';
+  else if (!di.text && !draftHere) html += '<p class="insp-note">' + esc(T('Nog geen definitie in de geladen graaf.', 'No definition in the loaded graph yet.')) + '</p>';
   html += '</div>';
 
   const shape = findFormShape(node);
@@ -1192,13 +1494,12 @@ function renderTripleRow(node, qd) {
   const baseKey = 'triple|' + oldHash;
   const rowAttr = ' data-subject="' + escAttr(nodeKey) + '" data-old-pred="' + escAttr(qd.predicate.value) + '" data-old-type="' + escAttr(spec.type) + '" data-old-value="' + escAttr(spec.value) + '" data-old-lang="' + escAttr(spec.lang) + '" data-old-dt="' + escAttr(spec.dt) + '"';
   let html = '<div class="triple-row" data-key="' + escAttr(baseKey) + '"' + rowAttr + '>';
-  html += '<input class="triple-pred" type="text" list="dl-predicates" data-edit="triple" data-role="pred" data-key="' + escAttr(baseKey + '|pred') + '" value="' + escAttr(compactIri(qd.predicate.value)) + '" aria-label="' + escAttr(T('Predicaat', 'Predicate')) + '">';
-  html += '<select class="triple-type" data-edit="triple" data-role="type" data-key="' + escAttr(baseKey + '|type') + '" aria-label="' + escAttr(T('Waardetype', 'Value type')) + '">' + tripleTypeOptions(spec.type) + '</select>';
+  html += '<span class="triple-pred" title="' + escAttr(qd.predicate.value) + '">' + esc(propertyLabel(qd.predicate)) + '</span>';
   if (spec.type === 'blank') {
     html += '<span class="triple-blank"><button type="button" class="term mono" data-select="' + escAttr('_:' + spec.value) + '" title="' + escAttr(T('Open anonieme knoop', 'Open blank node')) + '">_:' + esc(spec.value) + '</button></span>';
   } else {
     html += '<input class="triple-value" type="text" data-edit="triple" data-role="value" data-key="' + escAttr(baseKey + '|value') + '" value="' + escAttr(spec.value) + '" aria-label="' + escAttr(T('Waarde', 'Value')) + '">';
-    html += '<input class="triple-lang" type="text" data-edit="triple" data-role="lang" data-key="' + escAttr(baseKey + '|lang') + '" value="' + escAttr(spec.type === 'lang' ? (spec.lang || state.lang) : spec.lang) + '" placeholder="' + escAttr(T('taal', 'language')) + '" aria-label="' + escAttr(T('Taal', 'Language')) + '" title="' + escAttr(T('Taaltag (bijv. nl of en)', 'Language tag (e.g. nl or en)')) + '">';
+    if (spec.type === 'lang') html += '<input class="triple-lang" type="text" data-edit="triple" data-role="lang" data-key="' + escAttr(baseKey + '|lang') + '" value="' + escAttr(spec.lang || state.lang) + '" placeholder="' + escAttr(T('taal', 'language')) + '" aria-label="' + escAttr(T('Taal', 'Language')) + '" title="' + escAttr(T('Taaltag (bijv. nl of en)', 'Language tag (e.g. nl or en)')) + '">';
   }
   const openBtn = isNamed(qd.object) ? '<button type="button" class="icon-btn" data-select="' + escAttr(qd.object.value) + '" title="' + escAttr(T('Open dit object', 'Open this object')) + '" aria-label="' + escAttr(T('Open dit object', 'Open this object')) + '">' + icon('arrow') + '</button>' : '';
   html += openBtn;
@@ -1207,18 +1508,240 @@ function renderTripleRow(node, qd) {
   return html;
 }
 
+function referenceLabel(term) {
+  if (!isNamed(term)) return '';
+  const li = labelInfo(term, { preferTitle: isPolicyNode(term) });
+  return li.source === 'none' ? compactIri(term.value) : li.text;
+}
+
+function referenceRangeTypes(predIri) {
+  const out = new Set();
+  const predKey = nn(predIri).value;
+  for (const shape of getFormShapes()) {
+    for (const f of shape.fields) {
+      if (!f.path || !isNamed(f.path) || f.path.value !== predKey) continue;
+      for (const c of (f.classes || [])) if (isNamed(c)) out.add(c.value);
+    }
+  }
+  const predTerm = nn(predIri);
+  for (const rangePred of [n('rdfs', 'range'), n('schema', 'rangeIncludes')]) {
+    for (const o of objects(predTerm, rangePred)) if (isNamed(o)) out.add(o.value);
+  }
+  if (!out.size) {
+    for (const qd of q(null, predTerm, null)) {
+      if (!isNamed(qd.object)) continue;
+      for (const t of typesOf(qd.object).filter(isNamed)) out.add(t.value);
+    }
+  }
+  return out;
+}
+
+function referenceCandidates(predIri, currentTerm, subjectNode) {
+  const named = getNamedNodes().filter(isNamed);
+  const map = new Map();
+  const add = (t) => { if (isNamed(t)) map.set(t.value, t); };
+  const addTypes = (types) => {
+    const wanted = types.filter(Boolean);
+    if (!wanted.length) return;
+    for (const t of named) {
+      const sup = getSuperClasses(typesOf(t).filter(isNamed));
+      if (wanted.some(tp => sup.has(tp.value))) add(t);
+    }
+  };
+  const addUsage = (preds) => { for (const pred of preds) for (const qd of q(null, pred, null)) if (isNamed(qd.object)) add(qd.object); };
+  const addPolicies = () => { for (const t of named) if (isPolicyNode(t)) add(t); };
+  const addActions = () => {
+    addTypes([ODRL.Action]);
+    addUsage([ODRL.action]);
+    for (const a of ODRL_ACTIONS) add(a);
+  };
+  const partyPreds = [ODRL.assigner, ODRL.assignee, n('dct', 'publisher'), n('dct', 'creator'), n('dct', 'contributor'), n('dct', 'rightsHolder')];
+  const localPart = String(predIri).split(/[\/#]/).pop() || '';
+  const localLower = localPart.toLowerCase();
+  const range = referenceRangeTypes(predIri);
+  if (range.size) {
+    addTypes([...range].map(nn));
+    addUsage([nn(predIri)]);
+    if (range.has(ODRL.Action.value)) { for (const a of ODRL_ACTIONS) add(a); addUsage([ODRL.action]); }
+    if (range.has(ODRL.LeftOperand.value)) for (const a of ODRL_LEFT_OPERANDS) add(a);
+    if (range.has(ODRL.Operator.value)) for (const o of ODRL_OPERATOR_IRIS) add(o);
+    if (range.has(ODRL.Party.value) || range.has(ODRL.PartyCollection.value)) addUsage(partyPreds);
+  } else if (partyPreds.some(p => p.value === predIri) || predIri === n('prov', 'wasAttributedTo').value || predIri === n('prov', 'actedOnBehalfOf').value || predIri === n('prov', 'wasAssociatedWith').value) {
+    addTypes([ODRL.Party, ODRL.PartyCollection, n('foaf', 'Agent'), n('org', 'Organization')]);
+    addUsage(partyPreds);
+  } else if (predIri === ODRL.target.value) {
+    addTypes([ODRL.Asset, ODRL.AssetCollection]);
+    addUsage([ODRL.target]);
+  } else if (predIri === ODRL.action.value) {
+    addActions();
+  } else if (predIri === ODRL.leftOperand.value) {
+    addTypes([ODRL.LeftOperand]);
+    addUsage([ODRL.leftOperand]);
+    for (const a of ODRL_LEFT_OPERANDS) add(a);
+  } else if (predIri === ODRL.operator.value) {
+    addTypes([ODRL.Operator]);
+    addUsage([ODRL.operator]);
+    for (const o of ODRL_OPERATOR_IRIS) add(o);
+  } else if (predIri === ODRL.profile.value) {
+    addTypes([ODRL.Profile]);
+    addUsage([ODRL.profile]);
+    for (const t of named) if (/profiel|profile/i.test(t.value)) add(t);
+  } else if (predIri === PROV_SPECIALIZATION.value || predIri === PROV_REVISION.value || predIri === PROV_DERIVED.value) {
+    addTypes([n('prov', 'Entity')]);
+    addPolicies();
+    addUsage([PROV_SPECIALIZATION, PROV_REVISION, PROV_DERIVED]);
+  } else if (predIri === ODRL.rightOperand.value) {
+    addUsage([ODRL.rightOperand]);
+    addTypes([SKOS_CONCEPT, ODRL.Asset, ODRL.AssetCollection]);
+  } else if (predIri === ODRL.uid.value) {
+    if (currentTerm && isNamed(currentTerm)) add(currentTerm);
+  } else if (predIri === ODRL.inheritFrom.value || predIri === ODRL.hasPolicy.value) {
+    addPolicies();
+    addUsage([nn(predIri)]);
+  } else if (localLower === 'includedin' || localLower === 'isincludedin' || localLower === 'included' || (subjectNode && isNodeTerm(subjectNode) && hasType(subjectNode, ODRL.Action) && ['ispartof', 'partof'].includes(localLower))) {
+    addActions();
+  } else if (localLower === 'partof' || localLower === 'ispartof' || localLower === 'haspart') {
+    const isSubj = (types) => subjectNode && isNodeTerm(subjectNode) && types.some(tp => hasType(subjectNode, tp));
+    if (isSubj([ODRL.Action])) addActions();
+    else if (isSubj([ODRL.Party, ODRL.PartyCollection])) { addTypes([ODRL.Party, ODRL.PartyCollection]); addUsage(partyPreds); }
+    else if (isSubj([ODRL.Asset, ODRL.AssetCollection])) addTypes([ODRL.Asset, ODRL.AssetCollection]);
+    else if (isSubj([ODRL.LeftOperand])) { addTypes([ODRL.LeftOperand]); for (const a of ODRL_LEFT_OPERANDS) add(a); }
+    else if (isSubj([SKOS_CONCEPT])) addTypes([SKOS_CONCEPT]);
+    else { addPolicies(); addTypes([ODRL.Asset, ODRL.AssetCollection, n('prov', 'Entity')]); }
+    addUsage([nn(predIri)]);
+  } else if (localLower === 'source') {
+    const isSubj = (types) => subjectNode && isNodeTerm(subjectNode) && types.some(tp => hasType(subjectNode, tp));
+    if (isSubj([ODRL.PartyCollection])) { addTypes([ODRL.Party, ODRL.PartyCollection]); addUsage(partyPreds); }
+    else if (isSubj([ODRL.AssetCollection])) addTypes([ODRL.Asset, ODRL.AssetCollection]);
+    else { addTypes([n('prov', 'Entity'), ODRL.Asset, ODRL.AssetCollection]); addPolicies(); }
+    addUsage([nn(predIri)]);
+  } else if (localLower === 'hadprimarysource' || localLower === 'alternateof' || localLower === 'wasgeneratedby' || localLower === 'wasinformedby' || localLower === 'used') {
+    addTypes([n('prov', 'Entity'), ODRL.Asset, ODRL.AssetCollection]);
+    addPolicies();
+    addUsage([nn(predIri)]);
+  } else if (String(predIri).startsWith(P_NS.skos)) {
+    addTypes([SKOS_CONCEPT]);
+    addUsage([nn(predIri)]);
+  } else {
+    for (const t of named) if (!isVocabularyTermNode(t)) add(t);
+  }
+  if (currentTerm && isNamed(currentTerm)) add(currentTerm);
+  return [...map.values()].sort((a, b) => referenceLabel(a).localeCompare(referenceLabel(b), 'nl'));
+}
+
+function referenceSelectHtml(node, predIri, currentTerm, key, editName, opts) {
+  const o = opts || {};
+  const cands = referenceCandidates(predIri, currentTerm, node);
+  const curVal = currentTerm && isNamed(currentTerm) ? compactIri(currentTerm.value) : '';
+  let html = '<div class="ref-input-row">';
+  html += '<select id="' + escAttr(key) + '" data-edit="' + escAttr(editName || 'iri-single') + '" data-key="' + escAttr(key) + '" data-node="' + escAttr(selectKey(node)) + '" data-pred="' + escAttr(predIri) + '">';
+  if (o.noneOption !== false) {
+    html += '<option value=""' + (!curVal ? ' selected' : '') + '>' + esc(o.noneLabel || T('— geen —', '— none —')) + '</option>';
+  } else if (!curVal) {
+    html += '<option value="" selected disabled>' + esc(T('— kies —', '— choose —')) + '</option>';
+  }
+  for (const t of cands) {
+    const v = compactIri(t.value);
+    html += '<option value="' + escAttr(v) + '"' + (v === curVal ? ' selected' : '') + '>' + esc(referenceLabel(t)) + '</option>';
+  }
+  if (curVal && !cands.some(t => compactIri(t.value) === curVal)) {
+    html += '<option value="' + escAttr(curVal) + '" selected>' + esc(referenceLabel(currentTerm)) + '</option>';
+  }
+  html += '<option value="__new__">' + esc(T('＋ Nieuw object aanmaken…', '＋ Create new object…')) + '</option>';
+  html += '</select>';
+  html += '<button type="button" class="icon-btn" data-action="reference-create" title="' + escAttr(T('Nieuw object aanmaken', 'Create new object')) + '" aria-label="' + escAttr(T('Nieuw object aanmaken', 'Create new object')) + '">' + icon('plus') + '</button>';
+  html += '<button type="button" class="icon-btn danger-icon" data-action="reference-clear"' + (curVal ? '' : ' disabled') + ' title="' + escAttr(T('Verwijzing verwijderen', 'Remove reference')) + '" aria-label="' + escAttr(T('Verwijzing verwijderen', 'Remove reference')) + '">' + icon('x') + '</button>';
+  html += '</div>';
+  return html;
+}
+
+function predicateIsSingleValued(predIri) {
+  const bySubject = new Map();
+  for (const qd of state.store.getQuads(null, nn(predIri), null, null)) {
+    const sk = termKey(qd.subject);
+    if (!bySubject.has(sk)) bySubject.set(sk, new Set());
+    bySubject.get(sk).add(termKey(qd.object));
+  }
+  for (const vals of bySubject.values()) if (vals.size > 1) return false;
+  return true;
+}
+
+function singleValuedFieldItems(node) {
+  const handled = handledInspectorPredicates(node);
+  const byPred = new Map();
+  for (const qd of q(node, null, null)) {
+    if (handled.has(qd.predicate.value)) continue;
+    if (!byPred.has(qd.predicate.value)) byPred.set(qd.predicate.value, { pred: qd.predicate, values: [] });
+    byPred.get(qd.predicate.value).values.push(qd.object);
+  }
+  const items = [];
+  for (const { pred, values } of byPred.values()) {
+    if (values.length !== 1) continue;
+    const val = values[0];
+    if (isBlank(val)) continue;
+    if (!predicateIsSingleValued(pred.value)) continue;
+    items.push({ pred, value: val });
+  }
+  return items;
+}
+
+function renderSingleValueFieldsHtml(node) {
+  const items = singleValuedFieldItems(node);
+  let html = '';
+  for (const { pred, value } of items) {
+    const label = propertyLabel(pred);
+    const key = keyFor('single', node, pred.value);
+    if (isLiteral(value)) {
+      const lang = value.language || '';
+      const dt = value.datatype ? value.datatype.value : '';
+      const dtAttr = dt && dt !== XSD.string.value ? dt : '';
+      html += '<div class="field"><label for="' + escAttr(key) + '">' + esc(label) + '</label>'
+        + '<input id="' + escAttr(key) + '" type="text" data-edit="literal-single" data-key="' + escAttr(key) + '" data-node="' + escAttr(selectKey(node)) + '" data-pred="' + escAttr(pred.value) + '" data-lang="' + escAttr(lang) + '" data-datatype="' + escAttr(dtAttr) + '" value="' + escAttr(value.value) + '"></div>';
+    } else if (isNamed(value)) {
+      html += '<div class="field"><label for="' + escAttr(key) + '">' + esc(label) + '</label>'
+        + referenceSelectHtml(node, pred.value, value, key, 'iri-single', { noneOption: true }) + '</div>';
+    }
+  }
+  return html ? '<div class="field-grid">' + html + '</div>' : '';
+}
+
+function handledInspectorPredicates(node) {
+  const preds = new Set([
+    RDF_TYPE.value,
+    SKOS_PREF.value, RDFS_LABEL.value, DCT_TITLE.value,
+    SKOS_DEF.value, DCT_DESC.value, RDFS_COMMENT.value
+  ]);
+  if (isPolicyNode(node)) {
+    [ODRL.assigner, ODRL.assignee, ODRL.target, DCT_ISSUED, DCT_VALID, SCHEMA_VALID_FROM, SCHEMA_VALID_THROUGH,
+      ODRL.permission, ODRL.prohibition, ODRL.obligation, ODRL.duty, PROV_DERIVED].forEach(p => preds.add(p.value));
+  } else if (isRuleNode(node)) {
+    [ODRL.assignee, ODRL.action, ODRL.target, ODRL.constraint, ODRL.refinement].forEach(p => preds.add(p.value));
+  } else if (isConstraintNode(node) || isLogicalConstraint(node)) {
+    if (isLogicalConstraint(node)) {
+      LOGICAL_PREDS.forEach(p => preds.add(p.value));
+    } else {
+      [ODRL.leftOperand, ODRL.operator, ODRL.rightOperand, ODRL.refinement].forEach(p => preds.add(p.value));
+    }
+  } else {
+    const shape = findFormShape(node);
+    if (shape) {
+      for (const f of shape.fields) if (f.path && isNamed(f.path)) preds.add(f.path.value);
+    }
+  }
+  return preds;
+}
+
 function renderGenericPropertiesSection(node) {
-  const quads = q(node, null, null);
-  const nodeKey = selectKey(node);
-  const rawOpen = state.rawOpen && state.rawOpen.has(nodeKey);
-  let html = '<div class="insp-section"><details class="raw-props" data-raw-node="' + escAttr(nodeKey) + '"' + (rawOpen ? ' open' : '') + '>';
-  html += '<summary>' + esc(T('Alle eigenschappen bewerken', 'Edit all properties')) + ' <span class="summary-count">' + quads.length + '</span></summary>';
+  const excluded = handledInspectorPredicates(node);
+  const singlePreds = new Set(singleValuedFieldItems(node).map(it => it.pred.value));
+  const quads = q(node, null, null).filter(qd => !excluded.has(qd.predicate.value) && !singlePreds.has(qd.predicate.value) && (!isNodeTerm(qd.object) || sameTerm(node, qd.object)));
+  let html = '<div class="insp-section generic-props"><h3>' + esc(T('Overige eigenschappen', 'Other properties')) + ' <span class="hint">' + quads.length + '</span></h3>';
   if (quads.length) {
     html += '<div class="triple-list">';
     for (const qd of quads) html += renderTripleRow(node, qd);
     html += '</div>';
   } else {
-    html += '<p class="insp-empty">' + esc(T('Dit object heeft nog geen eigenschappen.', 'This object has no properties yet.')) + '</p>';
+    html += '<p class="insp-empty">' + esc(T('Geen overige eigenschappen.', 'No other properties.')) + '</p>';
   }
   html += '<div class="triple-add" data-node="' + escAttr(selectKey(node)) + '">'
     + '<div class="triple-add-title">' + esc(T('Eigenschap toevoegen', 'Add property')) + '</div>'
@@ -1230,31 +1753,103 @@ function renderGenericPropertiesSection(node) {
     + '</div>'
     + '<button type="button" class="btn ghost small" data-action="add-triple">' + icon('plus') + ' ' + esc(T('Eigenschap toevoegen', 'Add property')) + '</button>'
     + '</div>';
-  html += '</details></div>';
+  html += '</div>';
+  return html;
+}
+
+function refRowHtml(opts) {
+  const editKey = opts.editObject || opts.objectKey;
+  return '<div class="ref-row" data-subject="' + escAttr(opts.subjectKey) + '" data-pred="' + escAttr(opts.predIri) + '" data-object="' + escAttr(opts.objectKey) + '">'
+    + (opts.predLabel ? '<span class="ref-pred" title="' + escAttr(opts.predIri) + '">' + esc(opts.predLabel) + '</span>' : '')
+    + '<span class="ref-value">' + opts.valueHtml + '</span>'
+    + '<button type="button" class="icon-btn" data-action="edit-reference-target" data-object="' + escAttr(editKey) + '" title="' + escAttr(T('Wijzig het andere object', 'Edit the other object')) + '" aria-label="' + escAttr(T('Wijzig het andere object', 'Edit the other object')) + '">' + icon('edit') + '</button>'
+    + '<button type="button" class="icon-btn danger-icon" data-action="delete-reference" title="' + escAttr(T('Koppeling verwijderen', 'Remove link')) + '" aria-label="' + escAttr(T('Koppeling verwijderen', 'Remove link')) + '">' + icon('x') + '</button>'
+    + '</div>';
+}
+
+function renderReferencesSection(node) {
+  const excluded = handledInspectorPredicates(node);
+  const singlePreds = new Set(singleValuedFieldItems(node).map(it => it.pred.value));
+  const refs = [];
+  for (const qd of q(node, null, null)) {
+    if (excluded.has(qd.predicate.value) || singlePreds.has(qd.predicate.value)) continue;
+    if (!isNodeTerm(qd.object)) continue;
+    if (sameTerm(node, qd.object)) continue;
+    refs.push(qd);
+  }
+  let html = '<div class="insp-section references"><h3>' + esc(T('Overige verwijzingen', 'Other references')) + ' <span class="hint">' + refs.length + '</span></h3>';
+  if (!refs.length) {
+    html += '<p class="insp-empty">' + esc(T('Geen overige verwijzingen.', 'No other references.')) + '</p>';
+  } else {
+    html += '<div class="ref-list">';
+    for (const qd of refs) {
+      html += refRowHtml({
+        subjectKey: selectKey(node),
+        predIri: qd.predicate.value,
+        objectKey: selectKey(qd.object),
+        predLabel: propertyLabel(qd.predicate),
+        valueHtml: termLink(qd.object)
+      });
+    }
+    html += '</div>';
+  }
+  const refCandidates = getNamedNodes().filter(t => isNamed(t) && t.value !== node.value)
+    .sort((a, b) => referenceLabel(a).localeCompare(referenceLabel(b), 'nl'));
+  html += '<div class="ref-add" data-node="' + escAttr(selectKey(node)) + '">'
+    + '<div class="triple-add-title">' + esc(T('Verwijzing toevoegen', 'Add reference')) + '</div>'
+    + '<div class="triple-add-row">'
+    + '<input class="triple-add-pred" type="text" list="dl-predicates" data-role="add-ref-pred" placeholder="' + escAttr(T('predicaat, bijv. odrl:target', 'predicate, e.g. odrl:target')) + '" aria-label="' + escAttr(T('Predicaat voor verwijzing', 'Predicate for reference')) + '">'
+    + '<select class="triple-add-value" data-role="add-ref-value" aria-label="' + escAttr(T('Ander object', 'Other object')) + '">'
+    + '<option value="" selected>' + esc(T('— kies object —', '— choose object —')) + '</option>'
+    + refCandidates.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(referenceLabel(t)) + '</option>').join('')
+    + '<option value="__new__">' + esc(T('＋ Nieuw object aanmaken…', '＋ Create new object…')) + '</option>'
+    + '</select>'
+    + '</div>'
+    + '<button type="button" class="btn ghost small" data-action="add-reference">' + icon('plus') + ' ' + esc(T('Verwijzing toevoegen', 'Add reference')) + '</button>'
+    + '</div>';
+  html += '</div>';
+  return html;
+}
+
+function renderBlankTurtleEditorHtml() {
+  let html = '';
+  if (state.blankTurtleError) html += '<div class="error-banner" style="margin:0 0 var(--space-3)">' + esc(state.blankTurtleError) + '</div>';
+  html += '<textarea id="blank-turtle-editor" class="source-editor" style="min-height:240px" spellcheck="false" aria-label="' + escAttr(T('Turtle-tekst', 'Turtle text')) + '" placeholder="' + escAttr(T('Turtle-tekst wordt geladen…', 'Loading Turtle text…')) + '">' + esc(state.blankTurtleText || '') + '</textarea>'
+    + '<div class="source-actions" style="margin-top:8px"><button type="button" class="btn solid small" data-action="blank-turtle-apply">' + esc(T('Toepassen', 'Apply')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="blank-turtle-close">' + esc(T('Sluiten', 'Close')) + '</button></div>';
+  return html;
+}
+
+function renderBlankTurtleSection(node) {
+  if (!isBlank(node)) return '';
+  const key = selectKey(node);
+  const open = state.blankTurtleNode === key;
+  let html = '<div class="insp-section blank-turtle"><h3>' + esc(T('Turtle-bron', 'Turtle source')) + '</h3>';
+  if (!open) {
+    html += '<p class="insp-note">' + esc(T('Dit is een anoniem object. Je kunt de Turtle-tekst van dit object tonen en bewerken.', 'This is a blank node. You can show and edit the Turtle text of this object.')) + '</p>'
+      + '<div class="insp-actions"><button type="button" class="btn ghost" data-action="blank-turtle-open" data-node="' + escAttr(key) + '">' + esc(T('Turtle-tekst tonen', 'Show Turtle text')) + '</button></div>';
+  } else {
+    html += renderBlankTurtleEditorHtml();
+  }
+  html += '</div>';
   return html;
 }
 
 function renderObjectActions(node) {
+  if (state.createDraft) return '';
   const key = selectKey(node);
   const outgoing = q(node, null, null).length;
   const incoming = q(null, null, node).length;
   const isPolicy = isPolicyNode(node);
   const isRule = isRuleNode(node);
-  let html = '<div class="insp-section"><h3>' + esc(T('Object beheren', 'Manage object')) + '</h3>';
-  if (isNamed(node)) {
-    const renameKey = keyFor('rename', node);
-    html += '<div class="field"><label for="' + escAttr(renameKey) + '">' + esc(T('IRI wijzigen', 'Change IRI')) + '</label>'
-      + '<div class="rename-form"><input id="' + escAttr(renameKey) + '" type="text" data-rename-input="' + escAttr(key) + '" value="' + escAttr(compactIri(node.value)) + '" aria-label="' + escAttr(T('Nieuwe IRI', 'New IRI')) + '">'
-      + '<button type="button" class="btn ghost small" data-action="rename-node" data-node="' + escAttr(key) + '">' + esc(T('Wijzig IRI', 'Change IRI')) + '</button></div>'
-      + '<span class="help">' + esc(T('Hernoemt dit object in de hele graaf. Een bestaande IRI wordt niet overschreven.', 'Renames this object in the entire graph. An existing IRI is not overwritten.')) + '</span></div>';
-  }
+  let html = '<div class="insp-section object-actions">';
   let note;
   if (isPolicy) note = T('Verwijdert dit beleid (' + outgoing + ' eigenschappen, ' + incoming + ' verwijzingen) en de regels die alleen aan dit beleid hangen.', 'Deletes this Policy (' + outgoing + ' properties, ' + incoming + ' references) and the Rules that belong only to this Policy.');
   else if (isRule) note = T('Verwijdert deze regel (' + outgoing + ' eigenschappen, ' + incoming + ' verwijzingen) inclusief de bijbehorende anonieme knopen.', 'Deletes this Rule (' + outgoing + ' properties, ' + incoming + ' references) including its blank nodes.');
   else if (isBlank(node)) note = T('Verwijdert deze anonieme knoop (' + outgoing + ' eigenschappen, ' + incoming + ' verwijzingen) en ruimt niet meer gebruikte anonieme knopen op.', 'Deletes this blank node (' + outgoing + ' properties, ' + incoming + ' references) and cleans up unused blank nodes.');
   else note = T('Verwijdert dit object (' + outgoing + ' eigenschappen, ' + incoming + ' verwijzingen). Gebruik Ongedaan maken (Ctrl/Cmd+Z) om terug te halen.', 'Deletes this object (' + outgoing + ' properties, ' + incoming + ' references). Use Undo (Ctrl/Cmd+Z) to restore.');
-  html += '<p class="insp-note">' + esc(note) + '</p>';
-  html += '<div class="insp-actions"><button type="button" class="btn danger" data-action="delete-node" data-node="' + escAttr(key) + '">' + esc(T('Verwijder dit object', 'Delete this object')) + '</button></div>';
+  html += '<div class="delete-object-row"><button type="button" class="btn danger" data-action="delete-node" data-node="' + escAttr(key) + '">' + esc(T('Verwijder dit object', 'Delete this object')) + '</button>'
+    + '<p class="insp-note">' + esc(note) + '</p></div>';
   html += '</div>';
   return html;
 }
@@ -1297,7 +1892,8 @@ function renderDomainForm(node, shape) {
   const formTitle = titleField ? fieldValueForDisplay(node, titleField) : plainLabel(node);
   const formSummary = summaryField ? fieldValueForDisplay(node, summaryField) : '';
   let html = '<div class="form-shell">';
-  html += '<div class="form-kind-row"><span class="badge type" title="' + escAttr(short.full) + '">' + esc(short.text) + '</span>' + issueBadgeHtml(getObjectIssues(node)) + '</div>';
+  const draftHere = !!(state.createDraft && state.createDraft.iri === node.value);
+  html += '<div class="form-kind-row"><span class="badge type" title="' + escAttr(short.full) + '">' + esc(short.text) + '</span>' + (draftHere ? '' : issueBadgeHtml(getObjectIssues(node))) + '</div>';
   html += '<h4 class="form-full-title">' + esc(formTitle || labelFor(node)) + '</h4>';
   if (formSummary) html += '<div class="form-summary">' + esc(formSummary) + '</div>';
   if (keyFields.length) {

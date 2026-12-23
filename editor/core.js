@@ -71,6 +71,7 @@ const SKOS_CONCEPT = n('skos', 'Concept');
 const DCT_TITLE = n('dct', 'title');
 const DCT_DESC = n('dct', 'description');
 const DCT_ISSUED = n('dct', 'issued');
+const DCT_VALID = n('dct', 'valid');
 const DCT_FORMAT = n('dct', 'format');
 const DCT_IDENTIFIER = n('dct', 'identifier');
 const DCT_SOURCE = n('dct', 'source');
@@ -98,6 +99,7 @@ const SH_ORDER = n('sh', 'order');
 const SH_GROUP = n('sh', 'group');
 const SH_PROPERTY_GROUP = n('sh', 'PropertyGroup');
 const SH_DESCRIPTION = n('sh', 'description');
+const SH_MIN_COUNT = n('sh', 'minCount');
 
 const DASH_VIEWER = n('dash', 'viewer');
 const DASH_PROPERTY_ROLE = n('dash', 'propertyRole');
@@ -214,27 +216,27 @@ const BUNDLE = (() => {
   add(O('Rule'), 'Regel', 'Rule', 'De basisklasse voor toestemmingen, verboden en plichten.', 'The base class for permissions, prohibitions and duties.');
   add(O('Constraint'), 'Voorwaarde', 'Constraint', 'Een voorwaarde waaraan voldaan moet zijn voor een regel.', 'A condition that must hold for a rule.');
   add(O('LogicalConstraint'), 'Logische voorwaarde', 'Logical constraint', 'Een samengestelde voorwaarde van meerdere constraints.', 'A compound constraint of multiple constraints.');
-  add(O('Asset'), 'Object', 'Asset', 'De resource waarop een regel betrekking heeft.', 'The resource a rule applies to.');
-  add(O('AssetCollection'), 'Objectcollectie', 'Asset collection', 'Een groep objecten.', 'A collection of assets.');
+  add(O('Asset'), 'Asset', 'Asset', 'De asset waarop een regel betrekking heeft.', 'The resource a rule applies to.');
+  add(O('AssetCollection'), 'Assetcollectie', 'Asset collection', 'Een groep assets.', 'A collection of assets.');
   add(O('Party'), 'Partij', 'Party', 'Een actor in een beleid.', 'An actor in a policy.');
   add(O('PartyCollection'), 'Doelgroep', 'Party collection', 'Een groep partijen of doelgroep.', 'A collection of parties or target group.');
   add(O('Action'), 'Actie', 'Action', 'De handeling die een regel toestaat, verbiedt of verplicht.', 'The action a rule permits, prohibits or requires.');
-  add(O('LeftOperand'), 'Kenmerk', 'Left operand', 'Het kenmerk in een voorwaarde waaraan getoetst wordt.', 'The operand in a constraint that is tested.');
+  add(O('LeftOperand'), 'Linker operand', 'Left operand', 'De linker operand in een voorwaarde waaraan getoetst wordt.', 'The left operand in a constraint that is tested.');
   add(O('Operator'), 'Operator', 'Operator', 'De vergelijking in een voorwaarde.', 'The comparison operator in a constraint.');
   add(O('Profile'), 'ODRL-profiel', 'ODRL profile', 'Een profiel dat regels toevoegt aan ODRL.', 'A profile adding rules to ODRL.');
-  add(O('use'), 'gebruiken', 'use', 'Het object gebruiken.', 'To use the asset.');
-  add(O('read'), 'lezen', 'read', 'Het object inzien.', 'To read the asset.');
-  add(O('write'), 'schrijven', 'write', 'Gegevens in het object vastleggen.', 'To write data to the asset.');
-  add(O('distribute'), 'verspreiden', 'distribute', 'Het object verder verspreiden.', 'To distribute the asset.');
-  add(O('delete'), 'verwijderen', 'delete', 'Het object verwijderen.', 'To delete the asset.');
-  add(O('modify'), 'wijzigen', 'modify', 'Het object aanpassen.', 'To modify the asset.');
-  add(O('aggregate'), 'samenvoegen', 'aggregate', 'Het object samenvoegen met andere gegevens.', 'To aggregate the asset.');
+  add(O('use'), 'gebruiken', 'use', 'De asset gebruiken.', 'To use the asset.');
+  add(O('read'), 'lezen', 'read', 'De asset inzien.', 'To read the asset.');
+  add(O('write'), 'schrijven', 'write', 'Gegevens in de asset vastleggen.', 'To write data to the asset.');
+  add(O('distribute'), 'verspreiden', 'distribute', 'De asset verder verspreiden.', 'To distribute the asset.');
+  add(O('delete'), 'verwijderen', 'delete', 'De asset verwijderen.', 'To delete the asset.');
+  add(O('modify'), 'wijzigen', 'modify', 'De asset aanpassen.', 'To modify the asset.');
+  add(O('aggregate'), 'samenvoegen', 'aggregate', 'De asset samenvoegen met andere gegevens.', 'To aggregate the asset.');
   add(O('inform'), 'informeren', 'inform', 'Over het gebruik informeren.', 'To inform about use.');
   add(O('attribute'), 'vermelding geven', 'attribute', 'De bron vermelden.', 'To attribute the asset.');
   add(O('anonymize'), 'anonimiseren', 'anonymize', 'Gegevens anonimiseren.', 'To anonymize data.');
-  add(O('display'), 'tonen', 'display', 'Het object weergeven.', 'To display the asset.');
-  add(O('reproduce'), 'reproduceren', 'reproduce', 'Het object kopiëren.', 'To reproduce the asset.');
-  add(O('extract'), 'extraheren', 'extract', 'Gegevens uit het object halen.', 'To extract data from the asset.');
+  add(O('display'), 'tonen', 'display', 'De asset weergeven.', 'To display the asset.');
+  add(O('reproduce'), 'reproduceren', 'reproduce', 'De asset kopiëren.', 'To reproduce the asset.');
+  add(O('extract'), 'extraheren', 'extract', 'Gegevens uit de asset halen.', 'To extract data from the asset.');
 
   add(O('purpose'), 'doel', 'purpose', 'Het doel waarvoor de handeling wordt uitgevoerd.', 'The purpose for which the action is exercised.');
   add(O('recipient'), 'ontvanger', 'recipient', 'De partij die het resultaat ontvangt.', 'The party receiving the result.');
@@ -245,11 +247,11 @@ const BUNDLE = (() => {
   add(O('count'), 'aantal', 'count', 'Het aantal keer dat de handeling wordt uitgevoerd.', 'The number of times the action is exercised.');
   add(O('meteredTime'), 'gemeten tijd', 'metered time', 'De opgetelde gemeten tijdsduur.', 'The accumulated metered time.');
   add(O('deliveryChannel'), 'kanaal', 'delivery channel', 'Het kanaal waarlangs wordt geleverd.', 'The delivery channel used.');
-  add(O('fileFormat'), 'bestandsformaat', 'file format', 'Het formaat waarin het object geleverd wordt.', 'The file format of the asset.');
-  add(O('language'), 'taal', 'language', 'De taal die bij het object hoort.', 'The natural language of the asset.');
+  add(O('fileFormat'), 'bestandsformaat', 'file format', 'Het formaat waarin de asset geleverd wordt.', 'The file format of the asset.');
+  add(O('language'), 'taal', 'language', 'De taal die bij de asset hoort.', 'The natural language of the asset.');
   add(O('industry'), 'sector', 'industry', 'De sectorcontext waarbinnen de handeling valt.', 'The industry context of the action.');
-  add(O('version'), 'versie', 'version', 'De versie van het object.', 'The version of the asset.');
-  add(O('percentage'), 'percentage', 'percentage', 'Een percentage van het object.', 'A percentage of the asset.');
+  add(O('version'), 'versie', 'version', 'De versie van de asset.', 'The version of the asset.');
+  add(O('percentage'), 'percentage', 'percentage', 'Een percentage van de asset.', 'A percentage of the asset.');
   add(O('event'), 'gebeurtenis', 'event', 'Een gebeurtenis waaraan de handeling gekoppeld is.', 'An event related to the action.');
 
   add(O('eq'), 'is gelijk aan', 'equals', 'Gelijkheid.', 'Equals.');
@@ -288,7 +290,7 @@ const BUNDLE = (() => {
   add(P_NS.odrl + 'action', 'actie', 'action', 'De handeling van een regel.', 'The action of a rule.');
   add(P_NS.odrl + 'constraint', 'voorwaarde', 'constraint', 'Een voorwaarde bij een regel.', 'A constraint on a rule.');
   add(P_NS.odrl + 'refinement', 'verfijning', 'refinement', 'Een verfijning van een actie of partij.', 'A refinement of an action or party.');
-  add(P_NS.odrl + 'leftOperand', 'kenmerk', 'left operand', 'Het kenmerk van een voorwaarde.', 'The left operand of a constraint.');
+  add(P_NS.odrl + 'leftOperand', 'linker operand', 'left operand', 'De linker operand van een voorwaarde.', 'The left operand of a constraint.');
   add(P_NS.odrl + 'operator', 'operator', 'operator', 'De vergelijking van een voorwaarde.', 'The operator of a constraint.');
   add(P_NS.odrl + 'rightOperand', 'waarde', 'right operand', 'De waarde waarmee wordt vergeleken.', 'The right operand of a constraint.');
   add(P_NS.odrl + 'source', 'broncollectie', 'source', 'De bredere collectie waarvan een subset afkomstig is.', 'The broader collection a subset is refined from.');
@@ -306,6 +308,102 @@ const BUNDLE = (() => {
   add(P_NS.prov + 'specializationOf', 'versie van', 'specialization of', 'Verwijst naar de versieonafhankelijke identiteit.', 'Points at the version-independent identity.');
   add(P_NS.prov + 'wasRevisionOf', 'vervangt', 'was revision of', 'Verwijst naar de vorige versie.', 'Points at the previous version.');
   add(P_NS.odrl + 'hasPolicy', 'heeft beleid', 'has policy', 'Koppelt een asset of dataset aan een beleid.', 'Links an asset or dataset to a policy.');
+
+  add(P_NS.rdf + 'type', 'type', 'type', 'Het type van een zaak.', 'The type of a thing.');
+  add(P_NS.rdfs + 'label', 'label', 'label', 'Een leesbare naam.', 'A readable name.');
+  add(P_NS.rdfs + 'comment', 'commentaar', 'comment', 'Een opmerking bij een zaak.', 'A comment on a thing.');
+  add(P_NS.rdfs + 'subClassOf', 'subklasse van', 'subclass of', 'De bovenliggende klasse.', 'The superclass.');
+  add(P_NS.skos + 'prefLabel', 'voorkeursterm', 'preferred label', 'De voorkeursnaam van een begrip.', 'The preferred name of a concept.');
+  add(P_NS.skos + 'altLabel', 'alternatieve term', 'alternative label', 'Een alternatieve naam van een begrip.', 'An alternative name of a concept.');
+  add(P_NS.skos + 'definition', 'definitie', 'definition', 'De omschrijving van een begrip.', 'The definition of a concept.');
+  add(P_NS.dct + 'source', 'bron', 'source', 'De bron van een zaak of resource.', 'The source of a thing or resource.');
+  add(P_NS.dct + 'identifier', 'identificatie', 'identifier', 'De identificatie van een zaak.', 'The identifier of a thing.');
+  add(P_NS.dct + 'creator', 'auteur', 'creator', 'De maker van een zaak.', 'The creator of a thing.');
+  add(P_NS.dct + 'publisher', 'uitgever', 'publisher', 'De uitgever van een zaak.', 'The publisher of a thing.');
+  add(P_NS.dct + 'language', 'taal', 'language', 'De taal van een zaak.', 'The language of a thing.');
+  add(P_NS.dct + 'subject', 'onderwerp', 'subject', 'Het onderwerp van een zaak.', 'The subject of a thing.');
+  add(P_NS.dct + 'relation', 'relatie', 'relation', 'Een gerelateerde resource.', 'A related resource.');
+  add(P_NS.dct + 'type', 'type', 'type', 'Het soort zaak.', 'The type of a thing.');
+  add(P_NS.dct + 'created', 'aangemaakt', 'created', 'De datum van aanmaak.', 'Date of creation.');
+  add(P_NS.dct + 'modified', 'gewijzigd', 'modified', 'De datum van de laatste wijziging.', 'Date of last modification.');
+  add(P_NS.dct + 'rights', 'rechten', 'rights', 'Informatie over rechten.', 'Rights information.');
+  add(P_NS.dct + 'license', 'licentie', 'license', 'De licentie van een resource.', 'The license of a resource.');
+  add(P_NS.sh + 'path', 'pad', 'path', 'Het pad van een SHACL-eigenschap.', 'The path of a SHACL property.');
+  add(P_NS.sh + 'name', 'naam', 'name', 'De naam van een SHACL-eigenschap.', 'The name of a SHACL property.');
+  add(P_NS.sh + 'order', 'volgorde', 'order', 'De volgorde van een SHACL-eigenschap.', 'The order of a SHACL property.');
+  add(P_NS.sh + 'targetClass', 'doelklasse', 'target class', 'De klasse waarop een vorm gericht is.', 'The class a shape targets.');
+  add(P_NS.sh + 'property', 'eigenschap', 'property', 'Een eigenschap van een SHACL-vorm.', 'A property of a SHACL shape.');
+  add(P_NS.sh + 'description', 'beschrijving', 'description', 'De beschrijving van een SHACL-vorm.', 'The description of a SHACL shape.');
+
+  add(P_NS.skos + 'editorialNote', 'redactionele noot', 'editorial note', 'Een redactionele opmerking bij een begrip.', 'An editorial note on a concept.');
+  add(P_NS.skos + 'changeNote', 'wijzigingsnoot', 'change note', 'Een opmerking over een wijziging.', 'A note about a change.');
+  add(P_NS.skos + 'historyNote', 'historiënoot', 'history note', 'Een opmerking over de historie.', 'A note about history.');
+  add(P_NS.skos + 'scopeNote', 'bereiknoot', 'scope note', 'Een opmerking over het bereik van een begrip.', 'A note about the scope of a concept.');
+  add(P_NS.skos + 'example', 'voorbeeld', 'example', 'Een voorbeeld bij een begrip.', 'An example of a concept.');
+  add(P_NS.skos + 'note', 'noot', 'note', 'Een algemene opmerking bij een begrip.', 'A general note on a concept.');
+  add(P_NS.skos + 'hiddenLabel', 'verborgen term', 'hidden label', 'Een verborgen naam van een begrip.', 'A hidden name of a concept.');
+  add(P_NS.skos + 'notation', 'notatie', 'notation', 'Een notatie van een begrip.', 'A notation of a concept.');
+  add(P_NS.skos + 'broader', 'breder', 'broader', 'Een breder begrip.', 'A broader concept.');
+  add(P_NS.skos + 'narrower', 'nauwer', 'narrower', 'Een nauwer begrip.', 'A narrower concept.');
+  add(P_NS.skos + 'related', 'gerelateerd', 'related', 'Een gerelateerd begrip.', 'A related concept.');
+  add(P_NS.skos + 'inScheme', 'in begrippenlijst', 'in scheme', 'De begrippenlijst waarin het begrip staat.', 'The scheme the concept belongs to.');
+  add(P_NS.skos + 'exactMatch', 'exacte match', 'exact match', 'Een exact overeenkomend begrip.', 'An exact matching concept.');
+  add(P_NS.skos + 'closeMatch', 'nauwe match', 'close match', 'Een nauw overeenkomend begrip.', 'A close matching concept.');
+  add(P_NS.skos + 'broadMatch', 'brede match', 'broad match', 'Een breder overeenkomend begrip.', 'A broader matching concept.');
+  add(P_NS.skos + 'narrowMatch', 'smalle match', 'narrow match', 'Een smaller overeenkomend begrip.', 'A narrower matching concept.');
+  add(P_NS.skos + 'relatedMatch', 'gerelateerde match', 'related match', 'Een gerelateerd overeenkomend begrip.', 'A related matching concept.');
+
+  add(P_NS.dct + 'valid', 'geldig', 'valid', 'De datum vanaf wanneer de zaak geldig is.', 'Date of validity.');
+  add(P_NS.dct + 'available', 'beschikbaar', 'available', 'De datum vanaf wanneer de zaak beschikbaar is.', 'Date of availability.');
+  add(P_NS.dct + 'conformsTo', 'conformeert aan', 'conforms to', 'De standaard waaraan voldaan wordt.', 'A standard the thing conforms to.');
+  add(P_NS.dct + 'hasPart', 'bevat', 'has part', 'Bevat het opgegeven onderdeel.', 'Has the given part.');
+  add(P_NS.dct + 'isPartOf', 'is onderdeel van', 'is part of', 'Is onderdeel van het opgegeven geheel.', 'Is part of the given whole.');
+  add(P_NS.dct + 'references', 'verwijst naar', 'references', 'Verwijst naar een andere resource.', 'References another resource.');
+  add(P_NS.dct + 'isReferencedBy', 'wordt verwezen door', 'is referenced by', 'Wordt verwezen door een andere resource.', 'Is referenced by another resource.');
+  add(P_NS.dct + 'requires', 'vereist', 'requires', 'Vereist een andere resource.', 'Requires another resource.');
+  add(P_NS.dct + 'isRequiredBy', 'wordt vereist door', 'is required by', 'Wordt vereist door een andere resource.', 'Is required by another resource.');
+  add(P_NS.dct + 'replaces', 'vervangt', 'replaces', 'Vervangt een andere resource.', 'Replaces another resource.');
+  add(P_NS.dct + 'isReplacedBy', 'wordt vervangen door', 'is replaced by', 'Wordt vervangen door een andere resource.', 'Is replaced by another resource.');
+  add(P_NS.dct + 'hasVersion', 'heeft versie', 'has version', 'Heeft de opgegeven versie.', 'Has the given version.');
+  add(P_NS.dct + 'isVersionOf', 'is versie van', 'is version of', 'Is een versie van de opgegeven resource.', 'Is a version of the given resource.');
+  add(P_NS.dct + 'spatial', 'ruimte', 'spatial', 'De ruimtelijke dekking.', 'Spatial coverage.');
+  add(P_NS.dct + 'temporal', 'tijd', 'temporal', 'De tijdelijke dekking.', 'Temporal coverage.');
+  add(P_NS.dct + 'coverage', 'dekking', 'coverage', 'De dekking van de zaak.', 'The coverage of the thing.');
+  add(P_NS.dct + 'audience', 'doelgroep', 'audience', 'De doelgroep van de zaak.', 'The audience of the thing.');
+  add(P_NS.dct + 'provenance', 'herkomst', 'provenance', 'Informatie over de herkomst.', 'Provenance information.');
+  add(P_NS.dct + 'rightsHolder', 'rechthebbende', 'rights holder', 'De houder van de rechten.', 'The rights holder.');
+  add(P_NS.dct + 'tableOfContents', 'inhoudsopgave', 'table of contents', 'De inhoudsopgave van de zaak.', 'The table of contents.');
+  add(P_NS.dct + 'date', 'datum', 'date', 'Een datum die bij de zaak hoort.', 'A date associated with the thing.');
+
+  add(P_NS.dpv + 'hasLegalBasis', 'heeft rechtsgrond', 'has legal basis', 'De rechtsgrond voor de verwerking.', 'The legal basis for processing.');
+  add(P_NS.dpv + 'hasPurpose', 'heeft doel', 'has purpose', 'Het doel van de verwerking.', 'The purpose of the processing.');
+  add(P_NS.dpv + 'hasPersonalData', 'heeft persoonsgegevens', 'has personal data', 'De verwerkte persoonsgegevens.', 'The personal data processed.');
+  add(P_NS.dpv + 'hasDataSubject', 'heeft betrokkene', 'has data subject', 'De betrokkene bij de verwerking.', 'The data subject.');
+  add(P_NS.dpv + 'hasProcessing', 'heeft verwerking', 'has processing', 'De verwerkingsactiviteit.', 'The processing activity.');
+  add(P_NS.dpv + 'hasRecipient', 'heeft ontvanger', 'has recipient', 'De ontvanger van de gegevens.', 'The recipient of the data.');
+  add(P_NS.dpv + 'hasStorage', 'heeft opslag', 'has storage', 'De opslag van de gegevens.', 'The storage of the data.');
+  add(P_NS.dpv + 'hasRisk', 'heeft risico', 'has risk', 'Een risico van de verwerking.', 'A risk of the processing.');
+  add(P_NS.dpv + 'hasTechnicalMeasure', 'heeft technische maatregel', 'has technical measure', 'Een technische maatregel.', 'A technical measure.');
+  add(P_NS.dpv + 'hasOrganisationalMeasure', 'heeft organisatorische maatregel', 'has organisational measure', 'Een organisatorische maatregel.', 'An organisational measure.');
+  add(P_NS.dpv + 'hasDataSource', 'heeft databron', 'has data source', 'De bron van de gegevens.', 'The data source.');
+  add(P_NS.dpv + 'hasConsent', 'heeft toestemming', 'has consent', 'Toestemming van de betrokkene.', 'Consent of the data subject.');
+  add(P_NS.dpv + 'hasContract', 'heeft overeenkomst', 'has contract', 'Een overeenkomst als grondslag.', 'A contract as a basis.');
+  add(P_NS.dpv + 'hasLocation', 'heeft locatie', 'has location', 'De locatie van de verwerking.', 'The location of the processing.');
+  add(P_NS.dpv + 'hasDuration', 'heeft duur', 'has duration', 'De duur van de verwerking.', 'The duration of the processing.');
+  add(P_NS.dpv + 'hasFrequency', 'heeft frequentie', 'has frequency', 'De frequentie van de verwerking.', 'The frequency of the processing.');
+
+  add(P_NS.prov + 'hadPrimarySource', 'had als primaire bron', 'had primary source', 'De oorspronkelijke bron van een zaak.', 'The primary source of a thing.');
+  add(P_NS.prov + 'wasAttributedTo', 'is toegeschreven aan', 'was attributed to', 'De partij aan wie een zaak wordt toegeschreven.', 'The party a thing is attributed to.');
+  add(P_NS.prov + 'wasGeneratedBy', 'is gegenereerd door', 'was generated by', 'De activiteit die een zaak genereerde.', 'The activity that generated a thing.');
+  add(P_NS.prov + 'used', 'gebruikte', 'used', 'Een zaak die door de activiteit is gebruikt.', 'A thing used by the activity.');
+  add(P_NS.prov + 'wasInformedBy', 'is geïnformeerd door', 'was informed by', 'Een activiteit waarvan de informatie afkomstig is.', 'An activity that provided information.');
+  add(P_NS.prov + 'startedAtTime', 'begon op', 'started at', 'Het starttijdstip van de activiteit.', 'The start time of the activity.');
+  add(P_NS.prov + 'endedAtTime', 'eindigde op', 'ended at', 'Het eindtijdstip van de activiteit.', 'The end time of the activity.');
+  add(P_NS.prov + 'generatedAtTime', 'gegenereerd op', 'generated at', 'Het moment waarop de zaak is gegenereerd.', 'The time a thing was generated.');
+  add(P_NS.prov + 'wasAssociatedWith', 'is geassocieerd met', 'was associated with', 'Een partij betrokken bij de activiteit.', 'A party associated with the activity.');
+  add(P_NS.prov + 'actedOnBehalfOf', 'handelde namens', 'acted on behalf of', 'De partij namens wie gehandeld werd.', 'The party an agent acted on behalf of.');
+  add(P_NS.prov + 'alternateOf', 'alternatief voor', 'alternate of', 'Een alternatieve weergave van een zaak.', 'An alternate of a thing.');
+  add(P_NS.prov + 'hadMember', 'had lid', 'had member', 'Een lid van de collectie.', 'A member of the collection.');
   return b;
 })();
 
@@ -338,13 +436,40 @@ const state = {
   groupingDims: new Set(),
   renderKeys: new Set(),
   rawOpen: new Set(),
+  blankTurtleNode: null,
+  blankTurtleText: '',
+  blankTurtleError: null,
   objectQuery: '',
   issueCache: null,
   projectFiles: [],
+  projectActive: false,
+  projectPrefix: null,
+  projectPrefixName: null,
   documentDirty: false,
   cleanSignature: '',
-  newPolicyType: 'set'
+  newPolicyType: 'set',
+  sidebarView: 'sets',
+  readObjectIri: null,
+  createDraft: null
 };
+
+const SIDEBAR_VIEWS = [
+  { key: 'sets', label: { nl: 'Regelsets', en: 'Sets' }, createLabel: { nl: 'Nieuwe regelset', en: 'New set' }, countOne: { nl: 'regelset', en: 'set' }, countMany: { nl: 'regelsets', en: 'sets' }, creatable: true, policy: true, policyType: ODRL.Set },
+  { key: 'offers', label: { nl: 'Aanbiedingen', en: 'Offers' }, createLabel: { nl: 'Nieuw aanbod', en: 'New offer' }, countOne: { nl: 'aanbod', en: 'offer' }, countMany: { nl: 'aanbiedingen', en: 'offers' }, creatable: true, policy: true, policyType: ODRL.Offer },
+  { key: 'agreements', label: { nl: 'Overeenkomsten', en: 'Agreements' }, createLabel: { nl: 'Nieuwe overeenkomst', en: 'New agreement' }, countOne: { nl: 'overeenkomst', en: 'agreement' }, countMany: { nl: 'overeenkomsten', en: 'agreements' }, creatable: true, policy: true, policyType: ODRL.Agreement },
+  { key: 'requests', label: { nl: 'Verzoeken', en: 'Requests' }, createLabel: { nl: 'Nieuw verzoek', en: 'New request' }, countOne: { nl: 'verzoek', en: 'request' }, countMany: { nl: 'verzoeken', en: 'requests' }, creatable: true, policy: true, policyType: ODRL.Request },
+  { key: 'parties', label: { nl: 'Partijen', en: 'Parties' }, createLabel: { nl: 'Nieuwe partij', en: 'New party' }, creatable: true, defaultType: ODRL.Party, types: [ODRL.Party, ODRL.PartyCollection] },
+  { key: 'assets', label: { nl: 'Assets', en: 'Assets' }, createLabel: { nl: 'Nieuwe asset', en: 'New asset' }, creatable: true, defaultType: ODRL.Asset, types: [ODRL.Asset, ODRL.AssetCollection] },
+  { key: 'actions', label: { nl: 'Acties', en: 'Actions' }, createLabel: { nl: 'Nieuwe actie', en: 'New action' }, creatable: true, defaultType: ODRL.Action, types: [ODRL.Action] },
+  { key: 'leftOperands', label: { nl: 'Linker operands', en: 'Left operands' }, createLabel: { nl: 'Nieuwe linker operand', en: 'New left operand' }, creatable: true, defaultType: ODRL.LeftOperand, types: [ODRL.LeftOperand] },
+  { key: 'operators', label: { nl: 'Operatoren', en: 'Operators' }, createLabel: { nl: 'Nieuwe operator', en: 'New operator' }, creatable: true, defaultType: ODRL.Operator, types: [ODRL.Operator] },
+  { key: 'profiles', label: { nl: 'Profielen', en: 'Profiles' }, createLabel: { nl: 'Nieuw profiel', en: 'New profile' }, creatable: true, defaultType: ODRL.Profile, types: [ODRL.Profile] },
+  { key: 'concepts', label: { nl: 'Begrippen', en: 'Concepts' }, createLabel: { nl: 'Nieuw begrip', en: 'New concept' }, creatable: true, defaultType: SKOS_CONCEPT, types: [SKOS_CONCEPT] }
+];
+
+function sidebarCategory(key) {
+  return SIDEBAR_VIEWS.find(c => c.key === key) || SIDEBAR_VIEWS[0];
+}
 
 function T(nl, en) { return state.lang === 'en' ? en : nl; }
 
@@ -355,10 +480,27 @@ const STATIC_I18N = {
     open_file: 'Open bestand', open_file_title: 'Open een of meerdere Turtle-bestanden',
     download: 'Download', download_title: 'Download het project als Turtle-bestand',
     properties: 'Eigenschappen', toggle_properties: 'Toon of verberg eigenschappen',
-    sidebar_aria: 'Project en beleid', new_project: 'Nieuw project',
+    sidebar_aria: 'Project en beleid', new_project: 'Nieuw project', new_project_title: 'Maak een nieuw project',
+    new_project_dialog_title: 'Nieuw project',
+    new_project_dialog_text: 'Vul de prefixnaam en IRI-prefix in die standaard worden gebruikt voor nieuwe objecten in dit project.',
+    new_project_prefix_label: 'IRI-prefix',
+    new_project_prefix_help: 'Nieuwe objecten krijgen automatisch een IRI die met deze prefix begint.',
+    new_project_prefix_placeholder: 'https://www.example.org/odrl/',
+    new_project_prefix_name_label: 'Prefixnaam',
+    new_project_prefix_name_help: 'Naam van de prefix in Turtle, zonder dubbele punt.',
+    new_project_prefix_name_placeholder: 'ex',
+    new_project_prefix_name_invalid: 'Vul een geldige prefixnaam in (zonder dubbele punt), bijvoorbeeld ex of organisatie.',
+    new_project_prefix_name_reserved: 'Deze prefixnaam is al in gebruik voor een standaardvocabulaire.',
+    new_project_prefix_invalid: 'Vul een geldige absolute IRI-prefix in, bijvoorbeeld https://www.example.org/odrl/.',
+    create: 'Aanmaken', save: 'Opslaan',
+    project_settings: 'Projectinstellingen', project_settings_title: 'Prefixnaam en IRI-prefix van het project wijzigen',
+    project_settings_dialog_title: 'Projectinstellingen',
+    project_settings_dialog_text: 'Wijzig de prefixnaam en IRI-prefix die standaard worden gebruikt voor nieuwe objecten in dit project.',
     policy_type_aria: 'Beleidssoort', create_policy: 'Nieuwe policy aanmaken',
     search_placeholder: 'Zoek op label of IRI…', search_aria: 'Zoek object op label of IRI',
+    view_kind_aria: 'Soort objecten om te bekijken',
     view: 'Weergave', tab_policy: 'Beleid', tab_source: 'Bron', help: 'Help', help_title: 'Toon de help',
+    resize_sidebar: 'Zijbalk breder of smaller maken',
     unsaved_title: 'Wijzigingen niet opgeslagen',
     save_continue: 'Opslaan en doorgaan', discard_continue: 'Doorgaan zonder opslaan', cancel: 'Annuleren'
   },
@@ -368,10 +510,27 @@ const STATIC_I18N = {
     open_file: 'Open file', open_file_title: 'Open one or more Turtle files',
     download: 'Download', download_title: 'Download the project as a Turtle file',
     properties: 'Properties', toggle_properties: 'Show or hide Properties',
-    sidebar_aria: 'Project and Policies', new_project: 'New project',
+    sidebar_aria: 'Project and Policies', new_project: 'New project', new_project_title: 'Create a new project',
+    new_project_dialog_title: 'New project',
+    new_project_dialog_text: 'Enter the prefix name and IRI prefix that will be used by default for new objects in this project.',
+    new_project_prefix_label: 'IRI prefix',
+    new_project_prefix_help: 'New objects automatically get an IRI that starts with this prefix.',
+    new_project_prefix_placeholder: 'https://www.example.org/odrl/',
+    new_project_prefix_name_label: 'Prefix name',
+    new_project_prefix_name_help: 'Name of the prefix in Turtle, without a colon.',
+    new_project_prefix_name_placeholder: 'ex',
+    new_project_prefix_name_invalid: 'Enter a valid prefix name (without a colon), for example ex or organisation.',
+    new_project_prefix_name_reserved: 'This prefix name is already in use for a standard vocabulary.',
+    new_project_prefix_invalid: 'Enter a valid absolute IRI prefix, for example https://www.example.org/odrl/.',
+    create: 'Create', save: 'Save',
+    project_settings: 'Project settings', project_settings_title: 'Change the project prefix name and IRI prefix',
+    project_settings_dialog_title: 'Project settings',
+    project_settings_dialog_text: 'Change the prefix name and IRI prefix used by default for new objects in this project.',
     policy_type_aria: 'Policy type', create_policy: 'New Policy',
     search_placeholder: 'Search by label or IRI…', search_aria: 'Search object by label or IRI',
+    view_kind_aria: 'Type of objects to view',
     view: 'View', tab_policy: 'Policy', tab_source: 'Source', help: 'Help', help_title: 'Show help',
+    resize_sidebar: 'Resize sidebar',
     unsaved_title: 'Unsaved changes',
     save_continue: 'Save and continue', discard_continue: 'Continue without saving', cancel: 'Cancel'
   }
@@ -491,10 +650,42 @@ function resolveIri(str) {
   }
   return s;
 }
+function projectIriBase() {
+  return state.projectPrefix || state.prefixes.ex || 'https://voorbeeld.overheid.nl/odrl/';
+}
 function nsOf(iri) {
-  if (!iri) return state.prefixes.ex || 'https://voorbeeld.overheid.nl/odrl/';
+  if (!iri) return projectIriBase();
   const i = Math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/'));
-  return i >= 0 ? iri.slice(0, i + 1) : state.prefixes.ex || 'https://voorbeeld.overheid.nl/odrl/';
+  return i >= 0 ? iri.slice(0, i + 1) : projectIriBase();
+}
+function projectPrefixFromQuads(quads) {
+  for (const qd of quads || []) {
+    if (qd.predicate.value !== RDF_TYPE.value) continue;
+    if (!isNamed(qd.subject) || !isNamed(qd.object)) continue;
+    if (!POLICY_TYPE_IRIS.has(qd.object.value)) continue;
+    const i = Math.max(qd.subject.value.lastIndexOf('#'), qd.subject.value.lastIndexOf('/'));
+    if (i < 0) continue;
+    const ns = qd.subject.value.slice(0, i + 1);
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(ns)) return ns;
+  }
+  return null;
+}
+function prefixNameForNamespace(prefix, prefixes) {
+  for (const [name, ns] of Object.entries(prefixes || {})) {
+    if (ns === prefix) return name;
+  }
+  return null;
+}
+function assignProjectPrefixName(prefix, prefixes) {
+  const existing = prefixNameForNamespace(prefix, prefixes);
+  if (existing) return existing;
+  let base = 'ex';
+  if (prefixes[base] && prefixes[base] !== prefix) base = 'project';
+  let candidate = base;
+  let i = 2;
+  while (prefixes[candidate] && prefixes[candidate] !== prefix) candidate = base + (i++);
+  prefixes[candidate] = prefix;
+  return candidate;
 }
 function nodeExists(iri) {
   const t = nn(iri);
@@ -645,7 +836,7 @@ function labelInfo(t, opts) {
     const predOrder = o.preferTitle ? [DCT_TITLE, SKOS_PREF, RDFS_LABEL] : [SKOS_PREF, RDFS_LABEL, DCT_TITLE];
     const data = pickLangLiteral(t, predOrder, lang);
     if (data) return { text: data.literal.value, source: 'data', literal: data.literal, iri: null, exact: data.exact };
-    return { text: o.fallback || T('anonieme knoop', 'blank node'), source: 'blank', literal: null, iri: null };
+    return { text: o.fallback || '', source: 'blank', literal: null, iri: null };
   }
   const iri = t.value;
   const predOrder = o.preferTitle ? [DCT_TITLE, SKOS_PREF, RDFS_LABEL] : [SKOS_PREF, RDFS_LABEL, DCT_TITLE];
@@ -767,7 +958,7 @@ function valueDisplayHtml(t, opts) {
     return esc(compactIri(t.value));
   }
   if (isRdfList(t)) return listItems(t).map(x => valueDisplayHtml(x, { useLabel: true })).join(', ');
-  if (isBlank(t)) return '<span class="form-empty-value">' + esc(T('anonieme knoop', 'blank node')) + '</span>';
+  if (isBlank(t)) return '';
   return esc(String(t.value || ''));
 }
 
@@ -977,8 +1168,12 @@ function resetViewStateForGraph() {
   state.sidebarExpanded = new Set();
   state.renderKeys = new Set();
   state.rawOpen = new Set();
+  state.readObjectIri = null;
+  state.blankTurtleNode = null;
+  state.blankTurtleText = '';
+  state.blankTurtleError = null;
   state.objectQuery = '';
-  state.groupingDims = new Set(getDimensions().map(d => d.iri));
+  state.groupingDims = new Set();
 }
 
 function collectAllExpandKeys() {
@@ -1081,10 +1276,13 @@ function getShapeFormInfo(shape) {
       for (const l of literalsFor(group, RDFS_LABEL).concat(literalsFor(group, SKOS_PREF)).concat(literalsFor(group, DCT_TITLE))) gl[(l.language || '').toLowerCase()] = l.value;
       groupInfo = { node: group, order: go && isLiteral(go) ? parseFloat(go.value) : 999, labels: gl };
     }
+    const minCountObj = objectFirst(ps, SH_MIN_COUNT);
+    const minCount = minCountObj && isLiteral(minCountObj) ? (parseInt(minCountObj.value, 10) || 0) : 0;
     fields.push({
-      node: ps, path, names, order, group: groupInfo,
+      node: ps, path, names, order, group: groupInfo, minCount,
       viewer: objectFirst(ps, DASH_VIEWER),
       role: objectFirst(ps, DASH_PROPERTY_ROLE),
+      classes: objects(ps, n('sh', 'class')).filter(isNamed),
       descriptions: Object.fromEntries(literalsFor(ps, SH_DESCRIPTION).map(l => [(l.language || '').toLowerCase(), l.value]))
     });
   }
@@ -1305,6 +1503,14 @@ function ruleObjectIssues(rule) {
   if (!hasQuad(rule, ODRL.uid, null)) {
     issues.push(issueItem('warn', T('Deze regel heeft geen odrl:uid en is niet als realisatiedoel aanwijsbaar.', 'This Rule has no odrl:uid and cannot be identified as a realisation target.')));
   }
+  if (!q(rule, ODRL.action, null).length) {
+    issues.push(issueItem('warn', T('De regel heeft geen odrl:action.', 'The Rule has no odrl:action.')));
+  }
+  const hasRuleTarget = q(rule, ODRL.target, null).length > 0;
+  const hasPolicyTarget = policies.some(p => q(p, ODRL.target, null).length > 0);
+  if (!hasRuleTarget && !hasPolicyTarget) {
+    issues.push(issueItem('warn', T('De regel heeft geen odrl:target (en het beleid ook niet).', 'The Rule has no odrl:target (and neither does the Policy).')));
+  }
   for (const c of getRuleConditions(rule)) {
     if (!isNamed(c)) {
       issues.push(issueItem('info', T('Een voorwaarde is een anonieme knoop; deze is niet aanwijsbaar in realisatie-links.', 'A Constraint is a blank node; it cannot be identified in realisation links.')));
@@ -1344,7 +1550,7 @@ function constraintObjectIssues(c) {
   const op = objectFirst(c, ODRL.operator);
   const ros = objects(c, ODRL.rightOperand);
   if (!lo) issues.push(issueItem('warn', T('De voorwaarde heeft geen leftOperand.', 'The Constraint has no leftOperand.')));
-  else checkTermReference(lo, T('Kenmerk', 'LeftOperand'), issues);
+  else checkTermReference(lo, T('Linker operand', 'Left operand'), issues);
   if (!op) issues.push(issueItem('warn', T('De voorwaarde heeft geen operator.', 'The Constraint has no operator.')));
   else checkTermReference(op, T('Operator', 'Operator'), issues);
   if (!ros.length) issues.push(issueItem('warn', T('De voorwaarde heeft geen rightOperand.', 'The Constraint has no rightOperand.')));
@@ -1383,6 +1589,20 @@ function collectionObjectIssues(node) {
     }
   };
   walk(node);
+  return issues;
+}
+
+function shaclRequiredIssues(node, shape) {
+  const issues = [];
+  if (!shape) return issues;
+  for (const f of shape.fields) {
+    if (!f.minCount || f.minCount <= 0) continue;
+    if (!f.path || !isNamed(f.path)) continue;
+    if (q(node, f.path, null).length === 0) {
+      const name = f.names[state.lang] || f.names.nl || f.names.en || Object.values(f.names)[0] || labelFor(f.path);
+      issues.push(issueItem('warn', T('Verplichte eigenschap ' + name + ' is niet ingevuld.', 'Required property ' + name + ' is not filled in.')));
+    }
+  }
   return issues;
 }
 
@@ -1428,7 +1648,10 @@ function computeObjectIssues(node) {
     issues.push(...shapeObjectIssues(getShapeFormInfo(node)));
   } else {
     const shape = findFormShape(node);
-    if (shape) issues.push(...shapeObjectIssues(shape));
+    if (shape) {
+      issues.push(...shaclRequiredIssues(node, shape));
+      issues.push(...shapeObjectIssues(shape));
+    }
   }
   if (isBlank(node) && q(node, SH_PATH, null).length > 0) {
     const path = objectFirst(node, SH_PATH);
@@ -1457,10 +1680,10 @@ function getObjectIssues(node) {
 
 /* ---------- Parsing & serialising ---------- */
 
-function parseTurtle(text) {
+function parseTurtle(text, options) {
   return new Promise((resolve, reject) => {
     try {
-      const parser = new N3.Parser();
+      const parser = new N3.Parser(options || undefined);
       const quads = [];
       let prefixes = {};
       parser.parse(text, (error, qd, pref) => {
@@ -1471,20 +1694,58 @@ function parseTurtle(text) {
     } catch (e) { reject(e); }
   });
 }
-function serializeTurtle() {
+function serializeQuads(quads, options) {
+  const o = options || {};
   return new Promise((resolve, reject) => {
     try {
       const prefixes = {};
-      for (const [p, ns] of Object.entries(state.prefixes)) {
-        if (ns) prefixes[p] = ns;
+      if (o.usePrefixes !== false) {
+        for (const [p, ns] of Object.entries(state.prefixes)) {
+          if (ns) prefixes[p] = ns;
+        }
       }
       const writer = new N3.Writer({ prefixes });
-      writer.addQuads(state.store.getQuads());
+      writer.addQuads(quads);
       writer.end((error, result) => {
         if (error) reject(error); else resolve(result);
       });
     } catch (e) { reject(e); }
   });
+}
+function serializeTurtle() {
+  return serializeQuads(state.store.getQuads());
+}
+function blankNodeSubgraphQuads(node) {
+  if (!isBlank(node)) return [];
+  const blanks = new Set([node.value]);
+  const out = new Map();
+  const keyOf = (qd) => termKey(qd.subject) + '|' + qd.predicate.value + '|' + termKey(qd.object);
+  let changed = true;
+  let guard = 0;
+  while (changed && guard++ < 100) {
+    changed = false;
+    for (const qd of state.store.getQuads()) {
+      const sBlankIn = isBlank(qd.subject) && blanks.has(qd.subject.value);
+      const oBlankIn = isNodeTerm(qd.object) && isBlank(qd.object) && blanks.has(qd.object.value);
+      if (sBlankIn) {
+        out.set(keyOf(qd), qd);
+        if (isNodeTerm(qd.object) && isBlank(qd.object) && !blanks.has(qd.object.value)) {
+          blanks.add(qd.object.value);
+          changed = true;
+        }
+      } else if (oBlankIn) {
+        out.set(keyOf(qd), qd);
+        if (isBlank(qd.subject) && !blanks.has(qd.subject.value)) {
+          blanks.add(qd.subject.value);
+          changed = true;
+        }
+      }
+    }
+  }
+  return [...out.values()];
+}
+function serializeBlankNodeSubgraph(node) {
+  return serializeQuads(blankNodeSubgraphQuads(node), { usePrefixes: false });
 }
 function mergePrefixes(parsed) {
   const out = Object.assign({}, COMMON_PREFIXES);
@@ -1560,10 +1821,13 @@ function isKnownNodeValue(key) {
 }
 function mutate(fn, opts) {
   const o = opts || {};
-  const before = snapshotQuads();
-  state.undo.push(before);
-  if (state.undo.length > 60) state.undo.shift();
-  state.redo = [];
+  const creating = !!state.createDraft;
+  if (!creating) {
+    const before = snapshotQuads();
+    state.undo.push(before);
+    if (state.undo.length > 60) state.undo.shift();
+    state.redo = [];
+  }
   fn();
   if (o.policy !== undefined) state.activePolicyIri = o.policy;
   if (o.select !== undefined) state.selectedIri = o.select;
@@ -1574,6 +1838,7 @@ function mutate(fn, opts) {
   if (o.toast) showToast(o.toast);
 }
 function undo() {
+  if (state.createDraft) return;
   if (!state.undo.length) { showToast(T('Niets om ongedaan te maken.', 'Nothing to undo.')); return; }
   const current = snapshotQuads();
   const prev = state.undo.pop();
@@ -1586,6 +1851,7 @@ function undo() {
   showToast(T('Ongedaan gemaakt.', 'Undone.'));
 }
 function redo() {
+  if (state.createDraft) return;
   if (!state.redo.length) { showToast(T('Niets om opnieuw uit te voeren.', 'Nothing to redo.')); return; }
   const current = snapshotQuads();
   const next = state.redo.pop();
@@ -1724,7 +1990,7 @@ function toggleMarker(node, markerKind, on) {
   }
 }
 function createNewPolicy() {
-  const base = state.prefixes.ex || 'https://voorbeeld.overheid.nl/odrl/';
+  const base = projectIriBase();
   const iri = (() => {
     let i = 1;
     while (nodeExists(base + 'nieuw-beleid-' + i)) i++;
@@ -1748,7 +2014,8 @@ function firstOfTypes(typeList) {
   return null;
 }
 function addRule(kind) {
-  const active = state.activePolicyIri;
+  const draftPolicy = state.createDraft && isPolicyNode(nn(state.createDraft.iri)) ? state.createDraft.iri : null;
+  const active = draftPolicy || state.activePolicyIri;
   if (!active) { showToast(T('Open of maak eerst een beleid.', 'Open or create a Policy first.')); return; }
   const policy = nn(active);
   const typeMap = { permission: ODRL.Permission, prohibition: ODRL.Prohibition, duty: ODRL.Duty };
@@ -1771,15 +2038,17 @@ function addRule(kind) {
     if (defAssignee) addQuad(rule, ODRL.assignee, defAssignee);
     if (defTarget) addQuad(rule, ODRL.target, defTarget);
     addQuad(policy, POLICY_LINK_FOR_TYPE[kind], rule);
-  }, { select: rule.value, toast: T(labelText + ' toegevoegd aan dit beleid.', labelText + ' added to this Policy.') });
+  }, { select: draftPolicy ? draftPolicy : rule.value, toast: T(labelText + ' toegevoegd aan dit beleid.', labelText + ' added to this Policy.') });
 }
 function removeRuleFromPolicy(ruleIri) {
-  const policy = state.activePolicyIri ? nn(state.activePolicyIri) : null;
+  const draftPolicy = state.createDraft && isPolicyNode(nn(state.createDraft.iri)) ? state.createDraft.iri : null;
+  const active = draftPolicy || state.activePolicyIri;
+  const policy = active ? nn(active) : null;
   if (!policy) return;
   const rule = nn(ruleIri);
   mutate(() => {
     for (const pred of RULE_LINK_PREDS) removeQuad(policy, pred, rule);
-  }, { select: state.activePolicyIri, toast: T('Regel losgekoppeld van dit beleid. Gebruik Ongedaan om terug te halen.', 'Rule unlinked from this Policy. Use Undo to restore.') });
+  }, { select: draftPolicy ? draftPolicy : active, toast: T('Regel losgekoppeld van dit beleid. Gebruik Ongedaan om terug te halen.', 'Rule unlinked from this Policy. Use Undo to restore.') });
 }
 function setDimensionValue(rule, dimIri, valueStr) {
   const dim = nn(dimIri);
