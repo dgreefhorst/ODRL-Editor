@@ -1845,7 +1845,7 @@ function isRealisationTarget(t) {
   if (!isNamed(t)) return false;
   if (isNamedConstraint(t)) return true;
   const rt = ruleTypeOf(t);
-  if (rt && hasQuad(t, ODRL.uid, null)) return true;
+  if (rt && (hasQuad(t, ODRL.uid, null) || isNamed(t))) return true;
   if (rt === 'duty') return true;
   return false;
 }
@@ -1861,7 +1861,7 @@ function realisationTargetsFrom(source) {
 function computeRuleStatus(rule) {
   const rt = ruleTypeOf(rule);
   if (!rt) return null;
-  const hasUid = q(rule, ODRL.uid, null).length > 0;
+  const hasUid = q(rule, ODRL.uid, null).length > 0 || isNamed(rule);
   if (!hasUid) {
     return {
       status: 'na', label: T('Geen status', 'No status'), qlabel: T('Regel zonder odrl:uid is niet als realisatiedoel aanwijsbaar.', 'A Rule without odrl:uid cannot be identified as a realisation target.'),
@@ -2255,7 +2255,7 @@ function policyObjectIssues(policy) {
   const issues = [];
   const vi = policyVersionInfo(policy);
   const uids = objects(policy, ODRL.uid);
-  if (!uids.length) {
+  if (!uids.length && !isNamed(policy)) {
     issues.push(issueItem('warn', T('Dit beleid heeft geen odrl:uid; ODRL vereist precies één IRI.', 'This Policy has no odrl:uid; ODRL requires exactly one IRI.')));
   } else {
     if (uids.length > 1) issues.push(issueItem('warn', T('Dit beleid heeft meer dan één odrl:uid; ODRL vereist er precies één.', 'This Policy has more than one odrl:uid; ODRL requires exactly one.')));
@@ -2443,8 +2443,8 @@ function ruleObjectIssues(rule) {
   if (policies.length > 1 && !isNamed(rule)) {
     issues.push(issueItem('warn', T('Deze regel wordt door meerdere beleidsobjecten gedeeld maar heeft geen eigen IRI.', 'This Rule is shared by multiple Policies but has no own IRI.'), 'visual'));
   }
-  if (!hasQuad(rule, ODRL.uid, null)) {
-    issues.push(issueItem('warn', T('Deze regel heeft geen odrl:uid en is niet als realisatiedoel aanwijsbaar.', 'This Rule has no odrl:uid and cannot be identified as a realisation target.'), 'visual'));
+  if (!hasQuad(rule, ODRL.uid, null) && !isNamed(rule)) {
+    issues.push(issueItem('warn', T('Deze regel is niet benoemd en heeft geen odrl:uid en is niet als realisatiedoel aanwijsbaar.', 'This Rule is unnamed and has no odrl:uid and cannot be identified as a realisation target.'), 'visual'));
   }
   if (!q(rule, ODRL.action, null).length) {
     const hasPolicyAction = policies.some(p => getPolicyAncestors(p).some(pol => getNodeActionTerms(pol).length > 0));

@@ -1618,8 +1618,10 @@ function renderRuleInspector(rule) {
       html += '<p class="insp-note" style="margin-top:10px">' + esc(T('Status = volledig als de regel zelf én alle meetellende benoemde voorwaarden gedekt zijn; deels als één van beide; niet als geen van beide. Anonieme voorwaarden en voorwaarden met een marker tellen niet mee.', 'Status = full when the Rule itself and all counting named Constraints are covered; partial when one of both is covered; none when neither is. Blank node Constraints and Constraints with a marker do not count.')) + '</p>';
     }
   }
-  html += '<div class="field inline" style="margin-top:8px"><label for="' + escAttr(keyFor('marker-tech', rule)) + '">' + esc(T('Markeer als technische maatregel', 'Mark as Technical measure')) + '</label><input id="' + escAttr(keyFor('marker-tech', rule)) + '" type="checkbox" data-edit="marker" data-key="' + escAttr(keyFor('marker-tech', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '" data-marker="technical"' + (hasType(rule, DPV_TECH) ? ' checked' : '') + '></div>';
+  html += '<div class="field-row" style="margin-top:8px">';
+  html += '<div class="field inline"><label for="' + escAttr(keyFor('marker-tech', rule)) + '">' + esc(T('Markeer als technische maatregel', 'Mark as Technical measure')) + '</label><input id="' + escAttr(keyFor('marker-tech', rule)) + '" type="checkbox" data-edit="marker" data-key="' + escAttr(keyFor('marker-tech', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '" data-marker="technical"' + (hasType(rule, DPV_TECH) ? ' checked' : '') + '></div>';
   html += '<div class="field inline"><label for="' + escAttr(keyFor('marker-org', rule)) + '">' + esc(T('Markeer als organisatorische maatregel', 'Mark as Organisational measure')) + '</label><input id="' + escAttr(keyFor('marker-org', rule)) + '" type="checkbox" data-edit="marker" data-key="' + escAttr(keyFor('marker-org', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '" data-marker="organisational"' + (hasType(rule, DPV_ORG) ? ' checked' : '') + '></div>';
+  html += '</div>';
   html += '</div>';
   return html;
 }

@@ -780,7 +780,7 @@ details.raw-props > summary:hover { color: var(--ink); }
 .ref-pred { flex: 0 1 auto; font-size: 11.5px; font-weight: 600; color: var(--muted); overflow-wrap: anywhere; }
 .ref-value { flex: 1; min-width: 0; font-size: 12.5px; overflow-wrap: anywhere; }
 .ref-add { margin-top: var(--space-4); padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
-.insp-section:not(.no-border):not(.no-divider) > .triple-add:only-child {
+.insp-section:not(.no-border):not(.no-divider) > .triple-add:not(.logical-add) {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
@@ -805,6 +805,7 @@ details.raw-props > summary:hover { color: var(--ink); }
 .condition-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; font-weight: 600; }
 .condition-expr { font-size: 12.5px; color: var(--ink-soft); margin-top: 4px; line-height: 1.5; }
 .status-summary { display: flex; flex-direction: column; gap: 6px; }
+.status-summary .badge { align-self: flex-start; width: auto; max-width: 100%; }
 .status-line { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
 .status-line .icon { flex: none; margin-top: 2px; }
 .status-line.realized .icon { color: var(--ok); }
@@ -2951,7 +2952,7 @@ function isRealisationTarget(t) {
   if (!isNamed(t)) return false;
   if (isNamedConstraint(t)) return true;
   const rt = ruleTypeOf(t);
-  if (rt && hasQuad(t, ODRL.uid, null)) return true;
+  if (rt && (hasQuad(t, ODRL.uid, null) || isNamed(t))) return true;
   if (rt === 'duty') return true;
   return false;
 }
@@ -2967,7 +2968,7 @@ function realisationTargetsFrom(source) {
 function computeRuleStatus(rule) {
   const rt = ruleTypeOf(rule);
   if (!rt) return null;
-  const hasUid = q(rule, ODRL.uid, null).length > 0;
+  const hasUid = q(rule, ODRL.uid, null).length > 0 || isNamed(rule);
   if (!hasUid) {
     return {
       status: 'na', label: T('Geen status', 'No status'), qlabel: T('Regel zonder odrl:uid is niet als realisatiedoel aanwijsbaar.', 'A Rule without odrl:uid cannot be identified as a realisation target.'),
@@ -3361,7 +3362,7 @@ function policyObjectIssues(policy) {
   const issues = [];
   const vi = policyVersionInfo(policy);
   const uids = objects(policy, ODRL.uid);
-  if (!uids.length) {
+  if (!uids.length && !isNamed(policy)) {
     issues.push(issueItem('warn', T('Dit beleid heeft geen odrl:uid; ODRL vereist precies één IRI.', 'This Policy has no odrl:uid; ODRL requires exactly one IRI.')));
   } else {
     if (uids.length > 1) issues.push(issueItem('warn', T('Dit beleid heeft meer dan één odrl:uid; ODRL vereist er precies één.', 'This Policy has more than one odrl:uid; ODRL requires exactly one.')));
@@ -3549,8 +3550,8 @@ function ruleObjectIssues(rule) {
   if (policies.length > 1 && !isNamed(rule)) {
     issues.push(issueItem('warn', T('Deze regel wordt door meerdere beleidsobjecten gedeeld maar heeft geen eigen IRI.', 'This Rule is shared by multiple Policies but has no own IRI.'), 'visual'));
   }
-  if (!hasQuad(rule, ODRL.uid, null)) {
-    issues.push(issueItem('warn', T('Deze regel heeft geen odrl:uid en is niet als realisatiedoel aanwijsbaar.', 'This Rule has no odrl:uid and cannot be identified as a realisation target.'), 'visual'));
+  if (!hasQuad(rule, ODRL.uid, null) && !isNamed(rule)) {
+    issues.push(issueItem('warn', T('Deze regel is niet benoemd en heeft geen odrl:uid en is niet als realisatiedoel aanwijsbaar.', 'This Rule is unnamed and has no odrl:uid and cannot be identified as a realisation target.'), 'visual'));
   }
   if (!q(rule, ODRL.action, null).length) {
     const hasPolicyAction = policies.some(p => getPolicyAncestors(p).some(pol => getNodeActionTerms(pol).length > 0));
@@ -6373,8 +6374,10 @@ function renderRuleInspector(rule) {
       html += '<p class="insp-note" style="margin-top:10px">' + esc(T('Status = volledig als de regel zelf én alle meetellende benoemde voorwaarden gedekt zijn; deels als één van beide; niet als geen van beide. Anonieme voorwaarden en voorwaarden met een marker tellen niet mee.', 'Status = full when the Rule itself and all counting named Constraints are covered; partial when one of both is covered; none when neither is. Blank node Constraints and Constraints with a marker do not count.')) + '</p>';
     }
   }
-  html += '<div class="field inline" style="margin-top:8px"><label for="' + escAttr(keyFor('marker-tech', rule)) + '">' + esc(T('Markeer als technische maatregel', 'Mark as Technical measure')) + '</label><input id="' + escAttr(keyFor('marker-tech', rule)) + '" type="checkbox" data-edit="marker" data-key="' + escAttr(keyFor('marker-tech', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '" data-marker="technical"' + (hasType(rule, DPV_TECH) ? ' checked' : '') + '></div>';
+  html += '<div class="field-row" style="margin-top:8px">';
+  html += '<div class="field inline"><label for="' + escAttr(keyFor('marker-tech', rule)) + '">' + esc(T('Markeer als technische maatregel', 'Mark as Technical measure')) + '</label><input id="' + escAttr(keyFor('marker-tech', rule)) + '" type="checkbox" data-edit="marker" data-key="' + escAttr(keyFor('marker-tech', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '" data-marker="technical"' + (hasType(rule, DPV_TECH) ? ' checked' : '') + '></div>';
   html += '<div class="field inline"><label for="' + escAttr(keyFor('marker-org', rule)) + '">' + esc(T('Markeer als organisatorische maatregel', 'Mark as Organisational measure')) + '</label><input id="' + escAttr(keyFor('marker-org', rule)) + '" type="checkbox" data-edit="marker" data-key="' + escAttr(keyFor('marker-org', rule)) + '" data-node="' + escAttr(selectKey(rule)) + '" data-marker="organisational"' + (hasType(rule, DPV_ORG) ? ' checked' : '') + '></div>';
+  html += '</div>';
   html += '</div>';
   return html;
 }
