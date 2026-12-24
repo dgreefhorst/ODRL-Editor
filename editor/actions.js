@@ -138,6 +138,7 @@ function handleEdit(el) {
       const preferTitle = el.dataset.preferTitle === '1';
       mutate(() => setLabelValue(node, lang, el.value, preferTitle), { focusKey: key });
       mutated = true;
+      updateDraftIriPreview();
       break;
     }
     case 'definition': {
@@ -239,6 +240,11 @@ function handleEdit(el) {
       mutated = true;
       break;
     }
+    case 'logical-operator': {
+      mutate(() => setLogicalOperator(node, el.value), { focusKey: key });
+      mutated = true;
+      break;
+    }
     default: break;
   }
   if (!mutated) renderAll();
@@ -325,10 +331,12 @@ function resetToNewProject(prefix, prefixName) {
   state.sourceVersion = -1;
   state.graphVersion += 1;
   state.checksCache = null;
+  invalidateGraphCaches();
   state.activePolicyIri = null;
   state.selectedIri = null;
   state.tab = 'policy';
   state.projectFiles = [];
+  state.projectFilesOpen = false;
   resetViewStateForGraph();
   markDocumentClean();
   ensureSelections();
@@ -466,9 +474,11 @@ async function handleSelectedFiles(files, inputEl) {
   };
   const fileList = Array.from(files);
   const quads = [];
+  const perFileQuads = [];
   const prefixes = {};
   try {
-    for (const file of fileList) {
+    for (let fi = 0; fi < fileList.length; fi++) {
+      const file = fileList[fi];
       let text;
       try {
         text = await file.text();
@@ -478,16 +488,18 @@ async function handleSelectedFiles(files, inputEl) {
       }
       let parsed;
       try {
-        parsed = await parseTurtle(text);
+        parsed = await parseTurtle(text, { blankNodePrefix: '_:f' + (fi + 1) + '_' });
       } catch (err) {
         fail(T('Bestand "' + file.name + '" kon niet worden gelezen: ' + (err && err.message ? err.message : String(err)), 'File "' + file.name + '" could not be read: ' + (err && err.message ? err.message : String(err))));
         return;
       }
+      perFileQuads.push(parsed.quads);
       quads.push(...parsed.quads);
       Object.assign(prefixes, parsed.prefixes || {});
     }
     if (inputEl) inputEl.value = '';
     const addedNames = fileList.map(f => f.name);
+    const fileEntries = fileList.map((file, idx) => ({ name: file.name, resources: countResourcesInQuads(perFileQuads[idx]), isSource: false }));
     const single = fileList.length === 1;
     const derivedPrefix = projectPrefixFromQuads(quads);
     mutate(() => {
@@ -498,7 +510,11 @@ async function handleSelectedFiles(files, inputEl) {
         state.projectPrefixName = assignProjectPrefixName(derivedPrefix, state.prefixes);
       }
       state.projectActive = true;
-      for (const name of addedNames) if (!state.projectFiles.includes(name)) state.projectFiles.push(name);
+      for (const entry of fileEntries) {
+        const idx = state.projectFiles.findIndex(f => (typeof f === 'string' ? f : f && f.name) === entry.name);
+        if (idx >= 0) state.projectFiles[idx] = entry;
+        else state.projectFiles.push(entry);
+      }
       state.parseError = null;
       state.sourceVersion = -1;
       state.readObjectIri = null;
@@ -519,10 +535,14 @@ async function handleSelectedFiles(files, inputEl) {
 
 function applySourceText(text) {
   parseTurtle(text).then(({ quads, prefixes }) => {
-    const before = snapshotQuads();
-    state.undo.push(before);
-    state.redo = [];
+    const beforeQuads = snapshotQuads();
     state.store = new N3.Store(quads);
+    const change = diffQuads(beforeQuads, quads);
+    if (!changeIsEmpty(change)) {
+      state.undo.push(change);
+      if (state.undo.length > 60) state.undo.shift();
+    }
+    state.redo = [];
     state.prefixes = mergePrefixes(prefixes);
     const derivedPrefix = projectPrefixFromQuads(quads);
     if (derivedPrefix) {
@@ -535,10 +555,18 @@ function applySourceText(text) {
     state.sourceError = null;
     state.parseError = null;
     state.graphVersion += 1;
-    state.checksCache = null;
+    invalidateGraphCaches();
     state.sourceVersion = state.graphVersion;
     resetViewStateForGraph();
-    if (!state.projectFiles.length) state.projectFiles.push(T('Bron (Turtle)', 'Source (Turtle)'));
+    const sourceName = T('Bron (Turtle)', 'Source (Turtle)');
+    const sourceResources = countResourcesInQuads(quads);
+    const existingSource = state.projectFiles.find(f => f && typeof f === 'object' && f.isSource);
+    if (!state.projectFiles.length) {
+      state.projectFiles.push({ name: sourceName, resources: sourceResources, isSource: true });
+    } else if (existingSource) {
+      existingSource.name = sourceName;
+      existingSource.resources = sourceResources;
+    }
     // preserve active selection if it still exists
     const policies = getAllPolicies();
     if (!state.activePolicyIri || !policies.some(p => p.value === state.activePolicyIri)) {
@@ -561,16 +589,48 @@ function applyBlankTurtleText() {
   if (!node || !isBlank(node)) return;
   const ta = document.getElementById('blank-turtle-editor');
   const text = ta ? ta.value : (state.blankTurtleText || '');
-  const oldQuads = blankNodeSubgraphQuads(node);
+  const scope = state.blankTurtleScope || '';
+  const constraintScope = scope === 'constraint';
+  const oldQuads = blankNodeSubgraphQuads(node, { forwardOnly: constraintScope });
   const wasSelectedBlank = state.selectedIri === nodeKey;
   const prefix = '_:bn' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
   parseTurtle(text, { blankNodePrefix: prefix }).then(({ quads, prefixes }) => {
+    let newRoot = null;
+    if (constraintScope) {
+      const prefixLocal = String(prefix || '').replace(/^_:/, '');
+      const expectedRoot = prefixLocal + node.value;
+      for (const qd of quads) {
+        if (isBlank(qd.subject) && qd.subject.value === expectedRoot) { newRoot = qd.subject; break; }
+      }
+      if (!newRoot) {
+        for (const qd of quads) {
+          if (isBlank(qd.object) && qd.object.value === expectedRoot) { newRoot = qd.object; break; }
+        }
+      }
+      if (!newRoot) {
+        for (const qd of quads) {
+          if (isBlank(qd.subject) && qd.predicate.value === RDF_TYPE.value &&
+              (qd.object.value === ODRL.Constraint.value || qd.object.value === ODRL.LogicalConstraint.value)) {
+            newRoot = qd.subject;
+            break;
+          }
+        }
+      }
+    }
     mutate(() => {
       for (const qd of oldQuads) state.store.removeQuad(qd);
       for (const qd of quads) state.store.addQuad(qd);
+      if (constraintScope && newRoot && newRoot.value !== node.value) {
+        for (const ref of q(null, null, node)) {
+          state.store.removeQuad(ref);
+          state.store.addQuad(quad(ref.subject, ref.predicate, newRoot, ref.graph));
+        }
+        cleanupUnreferencedBlanks();
+      }
       state.prefixes = mergePrefixes(Object.assign({}, state.prefixes, prefixes));
     }, { select: wasSelectedBlank ? null : state.selectedIri, toast: T('Turtle van anoniem object toegepast.', 'Turtle of blank object applied.') });
     state.blankTurtleNode = null;
+    state.blankTurtleScope = '';
     state.blankTurtleText = '';
     state.blankTurtleError = null;
     if (wasSelectedBlank) { ensureSelections(); closeInspector(); }
@@ -602,7 +662,7 @@ function addPolicyRelation(actionEl) {
   const valStr = valInput ? valInput.value.trim() : '';
   const iri = valStr ? resolveIri(valStr) : '';
   if (!from || !iri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(iri)) {
-    showToast(T('Gebruik een geldige absolute IRI voor de andere policy.', 'Use a valid absolute IRI for the other Policy.'));
+    showToast(T('Gebruik een geldige absolute IRI voor het andere beleid.', 'Use a valid absolute IRI for the other Policy.'));
     return;
   }
   if (hasQuad(from, PROV_DERIVED, nn(iri))) {
@@ -612,6 +672,147 @@ function addPolicyRelation(actionEl) {
   mutate(() => {
     addQuad(from, PROV_DERIVED, nn(iri));
   }, { select: state.selectedIri, toast: T('Beleidsrelatie toegevoegd.', 'Policy relation added.') });
+}
+
+function addPartyPolicyLinkFromForm(actionEl) {
+  const box = actionEl.closest('.party-link-add');
+  const nodeKey = (box && box.dataset.node) || actionEl.dataset.node;
+  const policy = nodeKey ? termFromSelection(nodeKey) : null;
+  if (!policy) return;
+  const roleSel = box ? box.querySelector('[data-role="add-party-link-role"]') : null;
+  const partySel = box ? box.querySelector('[data-role="add-party-link-party"]') : null;
+  const roleVal = roleSel ? roleSel.value.trim() : '';
+  const partyVal = partySel ? partySel.value.trim() : '';
+  if (!roleVal || !partyVal) {
+    showToast(T('Kies een rol en een partij.', 'Choose a role and a party.'));
+    return;
+  }
+  const roleIri = resolveIri(roleVal);
+  const partyIri = resolveIri(partyVal);
+  const pred = roleIri === ODRL.assignerOf.value ? ODRL.assignerOf : roleIri === ODRL.assigneeOf.value ? ODRL.assigneeOf : null;
+  if (!pred) {
+    showToast(T('Kies odrl:assignerOf of odrl:assigneeOf.', 'Choose odrl:assignerOf or odrl:assigneeOf.'));
+    return;
+  }
+  if (!partyIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(partyIri)) {
+    showToast(T('Gebruik een geldige partij-IRI.', 'Use a valid party IRI.'));
+    return;
+  }
+  const party = nn(partyIri);
+  if (hasQuad(party, pred, policy)) {
+    showToast(T('Deze rolkoppeling bestaat al.', 'This role link already exists.'));
+    return;
+  }
+  mutate(() => {
+    addQuad(party, pred, policy);
+  }, { select: state.selectedIri, toast: T('Partij gekoppeld aan beleid.', 'Party linked to Policy.') });
+}
+
+function addFunctionFromForm(actionEl) {
+  const box = actionEl.closest('.function-add');
+  const nodeKey = (box && box.dataset.node) || actionEl.dataset.node;
+  const node = nodeKey ? termFromSelection(nodeKey) : null;
+  if (!node) return;
+  const predSel = box ? box.querySelector('[data-role="add-fn-pred"]') : null;
+  const objSel = box ? box.querySelector('[data-role="add-fn-object"]') : null;
+  const predVal = predSel ? predSel.value.trim() : '';
+  const objVal = objSel ? objSel.value.trim() : '';
+  if (!predVal || !objVal) {
+    showToast(T('Kies een partijrol en een partij.', 'Choose a party role and a party.'));
+    return;
+  }
+  const predIri = resolveIri(predVal);
+  const objIri = resolveIri(objVal);
+  if (!predIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(predIri) || !objIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(objIri)) {
+    showToast(T('Gebruik een geldige partijrol en partij-IRI.', 'Use a valid party role and party IRI.'));
+    return;
+  }
+  const pred = nn(predIri);
+  const obj = nn(objIri);
+  if (!isFunctionPredicate(pred)) {
+    showToast(T('Gebruik een partijrol (rdfs:subPropertyOf odrl:function).', 'Use a party role (rdfs:subPropertyOf odrl:function).'));
+    return;
+  }
+  if (hasQuad(node, pred, obj)) {
+    showToast(T('Deze partijrol bestaat al.', 'This party role already exists.'));
+    return;
+  }
+  mutate(() => {
+    addQuad(node, pred, obj);
+  }, { select: state.selectedIri, toast: T('Partijrol toegevoegd.', 'Party role added.') });
+}
+
+function addHasPolicyLinkFromForm(actionEl) {
+  const box = actionEl.closest('.has-policy-add');
+  const nodeKey = (box && box.dataset.node) || actionEl.dataset.node;
+  const policy = nodeKey ? termFromSelection(nodeKey) : null;
+  if (!policy) return;
+  const sel = box ? box.querySelector('[data-role="has-policy-asset"]') : null;
+  const val = sel ? sel.value.trim() : '';
+  if (!val) {
+    showToast(T('Kies eerst een asset.', 'Choose an asset first.'));
+    return;
+  }
+  const iri = resolveIri(val);
+  if (!iri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(iri)) {
+    showToast(T('Gebruik een geldige asset-IRI.', 'Use a valid asset IRI.'));
+    return;
+  }
+  const asset = nn(iri);
+  if (hasQuad(asset, ODRL.hasPolicy, policy)) {
+    showToast(T('Deze asset verwijst al naar dit beleid.', 'This asset already points to this Policy.'));
+    return;
+  }
+  mutate(() => {
+    addQuad(asset, ODRL.hasPolicy, policy);
+  }, { select: state.selectedIri, toast: T('Asset gekoppeld via odrl:hasPolicy.', 'Asset linked via odrl:hasPolicy.') });
+}
+
+function addRelationFromForm(actionEl) {
+  const box = actionEl.closest('.relation-add');
+  const nodeKey = (box && box.dataset.node) || actionEl.dataset.node;
+  const node = nodeKey ? termFromSelection(nodeKey) : null;
+  if (!node) return;
+  const predSel = box ? box.querySelector('[data-role="add-rel-pred"]') : null;
+  const objSel = box ? box.querySelector('[data-role="add-rel-object"]') : null;
+  const predVal = predSel ? predSel.value.trim() : '';
+  const objVal = objSel ? objSel.value.trim() : '';
+  if (!predVal || !objVal) {
+    showToast(T('Kies een relatiesoort en een asset.', 'Choose a relation type and an asset.'));
+    return;
+  }
+  const predIri = resolveIri(predVal);
+  const objIri = resolveIri(objVal);
+  if (!predIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(predIri) || !objIri || !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(objIri)) {
+    showToast(T('Gebruik een geldige relatie en asset-IRI.', 'Use a valid relation and asset IRI.'));
+    return;
+  }
+  const pred = nn(predIri);
+  const obj = nn(objIri);
+  if (!isRelationPredicate(pred)) {
+    showToast(T('Gebruik een relatie-eigenschap (rdfs:subPropertyOf odrl:relation).', 'Use a relation property (rdfs:subPropertyOf odrl:relation).'));
+    return;
+  }
+  if (hasQuad(node, pred, obj)) {
+    showToast(T('Deze relatie bestaat al.', 'This relation already exists.'));
+    return;
+  }
+  mutate(() => {
+    addQuad(node, pred, obj);
+  }, { select: state.selectedIri, toast: T('Relatie toegevoegd.', 'Relation added.') });
+}
+
+function addLogicalOperandFromForm(actionEl) {
+  const box = actionEl.closest('.logical-add');
+  const nodeKey = (box && box.dataset.node) || actionEl.dataset.node;
+  const logical = nodeKey ? termFromSelection(nodeKey) : null;
+  if (!logical) return;
+  const sel = box ? box.querySelector('[data-role="logical-operand-value"]') : null;
+  const val = sel ? sel.value.trim() : '';
+  if (!val) { showToast(T('Kies eerst een bestaande voorwaarde.', 'Choose an existing Constraint first.')); return; }
+  const iri = resolveIri(val);
+  if (!iri) { showToast(T('Ongeldige voorwaarde.', 'Invalid Constraint.')); return; }
+  addExistingLogicalOperand(logical, nn(iri));
 }
 
 function addReferenceFromForm(actionEl) {
@@ -808,6 +1009,33 @@ function slugFromLabel(text) {
   return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'object';
 }
 
+function draftPredictedIri() {
+  const draft = state.createDraft;
+  if (!draft || !draft.autoIri) return null;
+  const node = nn(draft.iri);
+  const dataLabel = getLabelInData(node, state.lang);
+  const label = dataLabel ? dataLabel.value : '';
+  if (!label || !label.trim()) return null;
+  const base = draft.baseIri || state.projectPrefix || (state.activePolicyIri || '') || projectIriBase();
+  return mintCreateIri(base, slugFromLabel(label), draft.iri);
+}
+
+function updateDraftIriPreview() {
+  const draft = state.createDraft;
+  if (!draft || !draft.autoIri) return;
+  const input = document.querySelector('#inspector [data-rename-input]');
+  if (!input) return;
+  const predicted = draftPredictedIri();
+  if (predicted) {
+    if (input.value !== predicted) input.value = predicted;
+    input.setAttribute('data-predicted', '1');
+    input.title = T('Voorlopige IRI; deze wordt gebruikt bij aanmaken.', 'Provisional IRI; this one is used when creating.');
+  } else {
+    input.removeAttribute('data-predicted');
+    input.removeAttribute('title');
+  }
+}
+
 function mintCreateIri(baseIri, slug, ignoreIri) {
   const ns = nsOf(baseIri);
   let i = 1;
@@ -859,6 +1087,7 @@ function showCreateNodeDialog(opts) {
     }
     const first = dlg.querySelector('#inspector [data-edit="label"]');
     if (first) first.focus();
+    updateDraftIriPreview();
   });
 }
 
@@ -883,7 +1112,8 @@ function confirmCreateDraft() {
   if (draft.autoIri) {
     const dataLabel = getLabelInData(node, state.lang);
     const base = draft.baseIri || state.projectPrefix || (state.activePolicyIri || '') || projectIriBase();
-    const newIri = mintCreateIri(base, slugFromLabel(dataLabel ? dataLabel.value : ''), draft.iri);
+    const predicted = draftPredictedIri();
+    const newIri = predicted || mintCreateIri(base, slugFromLabel(dataLabel ? dataLabel.value : ''), draft.iri);
     if (newIri !== draft.iri) {
       renameNodeGraph(draft.iri, newIri);
       finalIri = newIri;
@@ -902,8 +1132,11 @@ function confirmCreateDraft() {
   }
   state.undo = draft.before.undo.slice();
   state.redo = draft.before.redo.slice();
-  state.undo.push(draft.beforeQuads);
-  if (state.undo.length > 60) state.undo.shift();
+  const change = diffQuads(draft.beforeQuads, snapshotQuads());
+  if (!changeIsEmpty(change)) {
+    state.undo.push(change);
+    if (state.undo.length > 60) state.undo.shift();
+  }
   state.createDraft = null;
   touchGraph();
   closeInspectorDialogOnly();
@@ -917,6 +1150,7 @@ function cancelCreateDraft() {
   const b = draft.before;
   state.createDraft = null;
   state.store = new N3.Store(draft.beforeQuads);
+  invalidateGraphCaches();
   state.undo = b.undo.slice();
   state.redo = b.redo.slice();
   state.activePolicyIri = b.activePolicyIri;
@@ -942,8 +1176,11 @@ function cancelCreateDraft() {
 function inferReferenceType(predIri, role) {
   if (role === 'add-rel-value') return ODRL.Set;
   if (!predIri) return null;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(predIri) && isFunctionPredicate(nn(predIri))) return ODRL.Party;
   const map = [
     [ODRL.assigner.value, ODRL.Party], [ODRL.assignee.value, ODRL.Party],
+    [ODRL.assignerOf.value, ODRL.Party], [ODRL.assigneeOf.value, ODRL.Party],
+    [ODRL.hasPolicy.value, ODRL.Set],
     [ODRL.target.value, ODRL.Asset], [ODRL.action.value, ODRL.Action],
     [ODRL.leftOperand.value, ODRL.LeftOperand], [ODRL.operator.value, ODRL.Operator],
     [ODRL.profile.value, ODRL.Profile], [PROV_SPECIALIZATION.value, PROV_ENTITY],
@@ -1047,6 +1284,7 @@ function openInspector(nodeKey) {
   }
   if (state.blankTurtleNode && state.blankTurtleNode !== sel) {
     state.blankTurtleNode = null;
+    state.blankTurtleScope = '';
     state.blankTurtleText = '';
     state.blankTurtleError = null;
   }
@@ -1073,6 +1311,10 @@ function closeInspector() {
 }
 
 function handleClick(e) {
+  if (state.projectFilesOpen && !e.target.closest('.project-files-link') && !e.target.closest('#project-files-popover')) {
+    state.projectFilesOpen = false;
+    updateActiveDocumentIndicator();
+  }
   const langEl = e.target.closest('.lang-switch [data-lang]');
   if (langEl) {
     state.lang = langEl.dataset.lang === 'en' ? 'en' : 'nl';
@@ -1087,6 +1329,8 @@ function handleClick(e) {
     if (action === 'export') { downloadTurtle(); return; }
     if (action === 'new-project') { startNewProject(); return; }
     if (action === 'project-settings') { editProjectPrefix(); return; }
+    if (action === 'show-project-files') { state.projectFilesOpen = true; updateActiveDocumentIndicator(); return; }
+    if (action === 'close-project-files') { state.projectFilesOpen = false; updateActiveDocumentIndicator(); return; }
     if (action === 'new-policy') { createNewPolicyDocument(); return; }
     if (action === 'create-sidebar-object') { createSidebarObject(); return; }
     if (action === 'create-node-confirm') { confirmCreateDraft(); return; }
@@ -1115,6 +1359,15 @@ function handleClick(e) {
     if (action === 'new-version') { createNewVersion(); return; }
     if (action === 'add-constraint') { addConstraintToRule(nn(actionEl.dataset.rule)); return; }
     if (action === 'remove-constraint') { removeConstraintFromRule(actionEl.dataset.rule, actionEl.dataset.constraint); return; }
+    if (action === 'add-logical-constraint') { addLogicalConstraintToRule(termFromSelection(actionEl.dataset.rule)); return; }
+    if (action === 'add-logical-operand') { addLogicalOperandFromForm(actionEl); return; }
+    if (action === 'new-logical-operand') { addNewConstraintOperand(termFromSelection(actionEl.dataset.node)); return; }
+    if (action === 'new-nested-logical') { addNestedLogicalOperand(termFromSelection(actionEl.dataset.node)); return; }
+    if (action === 'remove-logical-operand') { removeLogicalOperand(termFromSelection(actionEl.dataset.node), actionEl.dataset.operand); return; }
+    if (action === 'add-relation') { addRelationFromForm(actionEl); return; }
+    if (action === 'add-function') { addFunctionFromForm(actionEl); return; }
+    if (action === 'add-party-policy-link') { addPartyPolicyLinkFromForm(actionEl); return; }
+    if (action === 'add-has-policy') { addHasPolicyLinkFromForm(actionEl); return; }
     if (action === 'toggle-expand') {
       const k = actionEl.dataset.key;
       if (!k) return;
@@ -1165,13 +1418,15 @@ function handleClick(e) {
     if (action === 'edit-close') { closeInspector(); return; }
     if (action === 'blank-turtle-open') {
       const nodeKey = actionEl.dataset.node || state.selectedIri;
+      const scope = actionEl.dataset.scope || '';
       const node = nodeKey ? termFromSelection(nodeKey) : null;
       if (!node || !isBlank(node)) return;
       state.blankTurtleNode = nodeKey;
+      state.blankTurtleScope = scope;
       state.blankTurtleText = '';
       state.blankTurtleError = null;
       renderAll();
-      serializeBlankNodeSubgraph(node).then(txt => {
+      serializeBlankNodeSubgraph(node, { forwardOnly: scope === 'constraint' }).then(txt => {
         if (state.blankTurtleNode !== nodeKey) return;
         state.blankTurtleText = txt;
         const ta = document.getElementById('blank-turtle-editor');
@@ -1184,6 +1439,7 @@ function handleClick(e) {
     }
     if (action === 'blank-turtle-close') {
       state.blankTurtleNode = null;
+      state.blankTurtleScope = '';
       state.blankTurtleText = '';
       state.blankTurtleError = null;
       renderAll();
@@ -1295,6 +1551,11 @@ function handleInput(e) {
     renderObjectSearchResults();
     return;
   }
+  if (el.matches && el.matches('[data-edit="label"]') && state.createDraft) {
+    setLabelValue(termFromSelection(el.dataset.node), el.dataset.lang || '', el.value, el.dataset.preferTitle === '1');
+    updateDraftIriPreview();
+    return;
+  }
   if (el.id === 'blank-turtle-editor') {
     state.blankTurtleText = el.value;
     state.blankTurtleError = null;
@@ -1325,6 +1586,11 @@ function handleKeydown(e) {
     return;
   }
   if (e.key === 'Escape') {
+    if (state.projectFilesOpen) {
+      state.projectFilesOpen = false;
+      updateActiveDocumentIndicator();
+      return;
+    }
     closeInspector();
   }
 }
@@ -1406,6 +1672,12 @@ function bindEvents() {
   document.addEventListener('change', handleChange);
   document.addEventListener('input', handleInput);
   document.addEventListener('keydown', handleKeydown);
+  document.addEventListener('mouseover', (e) => {
+    if (!state.projectFilesOpen && e.target && e.target.closest && e.target.closest('.project-files-link')) {
+      state.projectFilesOpen = true;
+      updateActiveDocumentIndicator();
+    }
+  });
   document.addEventListener('toggle', (e) => {
     const d = e.target;
     if (d && d.matches && d.matches('details.raw-props')) {
@@ -1448,6 +1720,7 @@ async function initEditor() {
   state.activePolicyIri = null;
   state.selectedIri = null;
   state.projectFiles = [];
+  state.projectFilesOpen = false;
   state.projectActive = false;
   state.projectPrefix = null;
   state.projectPrefixName = null;
