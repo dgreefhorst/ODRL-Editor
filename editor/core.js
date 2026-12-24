@@ -952,12 +952,12 @@ function valueDisplayHtml(t, opts) {
   if (isNamed(t)) {
     if (o.useLabel) {
       const li = labelInfo(t);
-      const cls = li.source === 'none' ? 'term unlabeled' : 'term';
+      const cls = 'term' + (!o.quiet && li.source === 'none' ? ' unlabeled' : '');
       return '<button type="button" class="' + cls + '" data-select="' + escAttr(t.value) + '" title="' + escAttr(t.value) + '">' + esc(li.text) + '</button>';
     }
     return esc(compactIri(t.value));
   }
-  if (isRdfList(t)) return listItems(t).map(x => valueDisplayHtml(x, { useLabel: true })).join(', ');
+  if (isRdfList(t)) return listItems(t).map(x => valueDisplayHtml(x, { useLabel: true, quiet: o.quiet })).join(', ');
   if (isBlank(t)) return '';
   return esc(String(t.value || ''));
 }
