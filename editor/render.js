@@ -17,7 +17,8 @@ const ICONS = {
   chevron: '<path d="M6 3.8 10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
   external: '<path d="M9.2 3.2h3.6v3.6M12.8 3.2 7.2 8.8M6 3.8H3.6v8.6h8.6V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
   arrow: '<path d="M3 8h9M9 4.6 12.4 8 9 11.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
-  edit: '<path d="M3 13l.5-2.3L10.7 3.5l1.8 1.8L5.3 12.5 3 13z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none"/><path d="M9.8 4.4l1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'
+  edit: '<path d="M3 13l.5-2.3L10.7 3.5l1.8 1.8L5.3 12.5 3 13z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none"/><path d="M9.8 4.4l1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  search: '<circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M10.2 10.2 13.5 13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
 };
 
 function icon(name, cls) {
@@ -272,7 +273,7 @@ function updateActiveDocumentIndicator() {
     .filter(Boolean)
     .map(f => typeof f === 'string' ? { name: f, resources: 0 } : { name: f.name || '', resources: typeof f.resources === 'number' ? f.resources : 0 });
   const filesWord = files.length === 1 ? T('bestand', 'file') : T('bestanden', 'files');
-  const policiesLabel = policies.length + ' ' + (policies.length === 1 ? T('beleid', 'Policy') : T('beleidsobjecten', 'Policies'));
+  const policiesLabel = policies.length + ' ' + (policies.length === 1 ? T('beleidsobject', 'Policy') : T('beleidsobjecten', 'Policies'));
   const open = !!state.projectFilesOpen;
   metaEl.innerHTML = '<button type="button" class="project-files-link" data-action="show-project-files" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="project-files-popover" title="' + escAttr(T('Bekijk de bestanden en het aantal resources per bestand', 'View the files and the number of resources in each file')) + '">'
     + esc(String(files.length)) + ' <span class="project-files-word">' + esc(filesWord) + '</span></button>'
@@ -1311,7 +1312,7 @@ function renderPolicyInspector(policy) {
     + relCandidates.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(disambiguatedLabel(t, relCandLabelCounts, referenceLabel)) + '</option>').join('')
     + '<option value="__new__">' + esc(T('＋ Nieuw object aanmaken…', '＋ Create new object…')) + '</option>'
     + '</select>'
-    + '<button type="button" class="btn ghost small" data-action="add-policy-relation">' + icon('plus') + ' ' + esc(T('Beleidsrelatie toevoegen', 'Add policy relation')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-policy-relation">' + icon('plus') + ' ' + esc(T('Beleidsrelatie', 'Policy relation')) + '</button>'
     + '</div>';
   html += '</div>';
 
@@ -1388,7 +1389,7 @@ function renderFunctionAddForm(node, excludeValues) {
     + '<option value="" selected>' + esc(T('— kies partij —', '— choose party —')) + '</option>'
     + cands.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(disambiguatedLabel(t, candLabelCounts, referenceLabel)) + '</option>').join('')
     + '</select>'
-    + '<button type="button" class="btn ghost small" data-action="add-function" data-node="' + escAttr(selectKey(node)) + '">' + icon('plus') + ' ' + esc(T('Partijrol toevoegen', 'Add party role')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-function" data-node="' + escAttr(selectKey(node)) + '">' + icon('plus') + ' ' + esc(T('Partijrol', 'Party role')) + '</button>'
     + '</div></div>';
   return html;
 }
@@ -1407,7 +1408,7 @@ function renderRelationAddForm(node) {
     + '<option value="" selected>' + esc(T('— kies asset —', '— choose asset —')) + '</option>'
     + cands.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(disambiguatedLabel(t, candLabelCounts, referenceLabel)) + '</option>').join('')
     + '</select>'
-    + '<button type="button" class="btn ghost small" data-action="add-relation" data-node="' + escAttr(selectKey(node)) + '">' + icon('plus') + ' ' + esc(T('Relatie toevoegen', 'Add relation')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-relation" data-node="' + escAttr(selectKey(node)) + '">' + icon('plus') + ' ' + esc(T('Relatie', 'Relation')) + '</button>'
     + '</div></div>';
   return html;
 }
@@ -1588,15 +1589,15 @@ function renderRuleInspector(rule) {
     }
     html += '</div>';
   }
-  html += '<div class="insp-actions row"><button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde toevoegen', 'Add Constraint')) + '</button>'
-    + '<button type="button" class="btn ghost" data-action="add-logical-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Logische voorwaarde toevoegen', 'Add logical Constraint')) + '</button></div>';
+  html += '<div class="insp-actions row"><button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde', 'Constraint')) + '</button>'
+    + '<button type="button" class="btn ghost" data-action="add-logical-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Logische voorwaarde', 'Logical Constraint')) + '</button></div>';
   html += '</div>';
 
   html += renderReferencesSection(rule);
 
   html += '<div class="insp-section no-border"><div class="insp-actions row">'
-    + '<button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde toevoegen', 'Add Constraint')) + '</button>'
-    + '<button type="button" class="btn ghost" data-action="add-logical-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Logische voorwaarde toevoegen', 'Add logical Constraint')) + '</button>'
+    + '<button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde', 'Constraint')) + '</button>'
+    + '<button type="button" class="btn ghost" data-action="add-logical-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Logische voorwaarde', 'Logical Constraint')) + '</button>'
     + '<button type="button" class="btn danger" data-action="delete-rule" data-rule="' + escAttr(rule.value) + '">' + esc(T('Regel loskoppelen van dit beleid', 'Unlink Rule from this Policy')) + '</button>'
     + '</div></div>';
 
@@ -1839,6 +1840,9 @@ function datatypeOptions(current) {
 }
 
 /* ---- Generic node inspector ---- */
+function isPartyNode(node) {
+  return hasType(node, ODRL.Party) || termIsA(node, ODRL.Party);
+}
 function renderNodeInspector(node) {
   const di = definitionInfo(node);
   const dataLabel = getLabelInData(node, state.lang);
@@ -1851,6 +1855,10 @@ function renderNodeInspector(node) {
   if (di.source === 'bundle' || (di.text && !dataDef)) html += '<div class="explain-box"><div class="explain-label">' + esc(T('Uitleg', 'Definition')) + '</div>' + esc(di.text) + (di.source === 'bundle' ? '<div class="origin">' + esc(T('Standaardlabelbundel ODRL-kerntermen', 'Default label bundle ODRL core terms')) + '</div>' : '') + '</div>';
   else if (!di.text && !draftHere) html += '<p class="insp-note">' + esc(T('Nog geen definitie in de geladen graaf.', 'No definition in the loaded graph yet.')) + '</p>';
   html += '</div>';
+
+  if (isNamed(node) && isPartyNode(node)) {
+    html += '<div class="insp-section"><div class="insp-actions"><button type="button" class="btn ghost" data-action="tooi-search-open" data-node="' + escAttr(selectKey(node)) + '">' + icon('search') + ' ' + esc(T('Organisatie zoeken', 'Search organization')) + '</button></div></div>';
+  }
 
   const shape = findFormShape(node);
   if (shape) html += '<div class="insp-section"><h3>' + esc(T('Domeinvorm', 'Domain form')) + ' <span class="hint">' + esc(shortClassLabel(shape).full) + '</span></h3>' + renderDomainForm(node, shape) + '</div>';
@@ -2189,7 +2197,7 @@ function renderGenericPropertiesSection(node) {
     + '<input class="triple-add-lang" type="text" data-role="add-lang" placeholder="' + escAttr(T('taal', 'language')) + '" aria-label="' + escAttr(T('Taal voor nieuwe eigenschap', 'Language for new property')) + '">'
     + '<input class="triple-add-value" type="text" data-role="add-value" placeholder="' + escAttr(T('waarde', 'value')) + '" aria-label="' + escAttr(T('Waarde voor nieuwe eigenschap', 'Value for new property')) + '">'
     + '</div>'
-    + '<button type="button" class="btn ghost small" data-action="add-triple">' + icon('plus') + ' ' + esc(T('Eigenschap toevoegen', 'Add property')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-triple">' + icon('plus') + ' ' + esc(T('Eigenschap', 'Property')) + '</button>'
     + '</div>';
   html += '</div>';
   return html;
@@ -2246,7 +2254,7 @@ function renderReferencesSection(node) {
     + refCandidates.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(disambiguatedLabel(t, refCandLabelCounts, referenceLabel)) + '</option>').join('')
     + '<option value="__new__">' + esc(T('＋ Nieuw object aanmaken…', '＋ Create new object…')) + '</option>'
     + '</select>'
-    + '<button type="button" class="btn ghost small" data-action="add-reference">' + icon('plus') + ' ' + esc(T('Verwijzing toevoegen', 'Add reference')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-reference">' + icon('plus') + ' ' + esc(T('Verwijzing', 'Reference')) + '</button>'
     + '</div>';
   html += '</div>';
   return html;

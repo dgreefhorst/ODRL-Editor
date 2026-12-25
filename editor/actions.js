@@ -1047,6 +1047,162 @@ function mintCreateIri(baseIri, slug, ignoreIri) {
   return ns + slug + '-' + Date.now();
 }
 
+function tooiNormalize(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function tooiDumpUrls() {
+  return [
+    'data/tooi-organisaties.json',
+    'https://raw.githubusercontent.com/dgreefhorst/ODRL-Editor/main/data/tooi-organisaties.json'
+  ];
+}
+
+function loadTooiDump() {
+  if (state.tooiOrganisaties) return Promise.resolve(state.tooiOrganisaties);
+  if (state.tooiLoadPromise) return state.tooiLoadPromise;
+  state.tooiLoadPromise = (async () => {
+    let lastError = null;
+    for (const url of tooiDumpUrls()) {
+      try {
+        const res = await fetch(url, { cache: 'force-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data && Array.isArray(data.organisaties) ? data.organisaties : []);
+        if (!list.length) throw new Error(T('lege organisatielijst', 'empty organization list'));
+        state.tooiOrganisaties = list;
+        state.tooiError = null;
+        return list;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    state.tooiError = lastError && lastError.message ? lastError.message : String(lastError || 'onbekende fout');
+    throw lastError || new Error(state.tooiError);
+  })().finally(() => { state.tooiLoadPromise = null; });
+  return state.tooiLoadPromise;
+}
+
+function tooiOrganizationTypes() {
+  const set = new Set();
+  for (const o of state.tooiOrganisaties || []) {
+    for (const part of String(o.type || '').split(';')) {
+      const type = part.trim();
+      if (type) set.add(type);
+    }
+  }
+  return [...set].sort((a, b) => compareLocalized(a, b));
+}
+
+function tooiOrganizationMatches(o) {
+  const types = String(o.type || '').split(';').map(s => s.trim());
+  if (!state.tooiType || !types.includes(state.tooiType)) return false;
+  const q = tooiNormalize(state.tooiQuery).trim();
+  if (!q) return true;
+  return tooiNormalize(o.naam).includes(q)
+    || tooiNormalize(o.uri).includes(q)
+    || tooiNormalize(o.kvkNummer).includes(q);
+}
+
+function renderTooiSearchResultsHtml() {
+  if (state.tooiError) {
+    return '<p class="insp-warn">' + esc(T('De organisatielijst kon niet worden geladen: ', 'Could not load the organization list: ') + state.tooiError) + '</p>';
+  }
+  if (!state.tooiOrganisaties) {
+    return '<p class="insp-note">' + esc(T('Organisatielijst laden…', 'Loading organization list…')) + '</p>';
+  }
+  if (!state.tooiType) {
+    return '<p class="insp-note">' + esc(T('Kies eerst een organisatietype.', 'Choose an organization type first.')) + '</p>';
+  }
+  const matches = state.tooiOrganisaties.filter(tooiOrganizationMatches);
+  if (!matches.length) {
+    return '<p class="insp-note">' + esc(T('Geen organisaties gevonden.', 'No organizations found.')) + '</p>';
+  }
+  const shown = matches.slice(0, 300);
+  let html = '<div class="tooi-result-list">';
+  for (const o of shown) {
+    const typeText = String(o.type || '').split(';').map(s => s.trim()).filter(Boolean).join(', ');
+    html += '<button type="button" class="tooi-result" data-action="tooi-select" data-uri="' + escAttr(o.uri) + '" data-naam="' + escAttr(o.naam) + '">'
+      + '<span class="tooi-result-name">' + esc(o.naam) + '</span>'
+      + '<span class="tooi-result-meta">' + esc(typeText) + (o.kvkNummer ? ' · KvK ' + esc(o.kvkNummer) : '') + '</span>'
+      + '<span class="tooi-result-uri">' + esc(o.uri) + '</span>'
+      + '</button>';
+  }
+  html += '</div>';
+  if (matches.length > shown.length) {
+    html += '<p class="insp-note">' + esc(T((matches.length - shown.length) + ' meer resultaten; verfijn de zoekopdracht.', (matches.length - shown.length) + ' more results; refine your search.')) + '</p>';
+  }
+  return html;
+}
+
+function updateTooiSearchResults() {
+  const el = document.getElementById('tooi-search-results');
+  if (el) el.innerHTML = renderTooiSearchResultsHtml();
+}
+
+function renderTooiSearchDialog() {
+  const card = document.getElementById('tooi-search-card');
+  if (!card) return;
+  const disabled = !state.tooiOrganisaties ? ' disabled' : '';
+  const types = tooiOrganizationTypes();
+  let html = '<h2 id="tooi-search-title">' + esc(T('Organisatie zoeken', 'Search organization')) + '</h2>';
+  html += '<p>' + esc(T('Kies eerst een organisatietype en zoek daarna op naam.', 'First choose an organization type, then search by name.')) + '</p>';
+  html += '<div class="field"><label for="tooi-type-select">' + esc(T('Type organisatie', 'Organization type')) + '</label><select id="tooi-type-select"' + disabled + '>';
+  html += '<option value="">' + esc(T('— kies type —', '— choose type —')) + '</option>';
+  for (const type of types) html += '<option value="' + escAttr(type) + '"' + (type === state.tooiType ? ' selected' : '') + '>' + esc(type) + '</option>';
+  html += '</select></div>';
+  html += '<div class="field"><label for="tooi-name-search">' + esc(T('Naam', 'Name')) + '</label><input id="tooi-name-search" type="search" value="' + escAttr(state.tooiQuery || '') + '" placeholder="' + escAttr(T('Zoek op naam…', 'Search by name…')) + '"' + (disabled || !state.tooiType ? ' disabled' : '') + '></div>';
+  html += '<div id="tooi-search-results" class="tooi-search-results">' + renderTooiSearchResultsHtml() + '</div>';
+  html += '<div class="modal-actions"><button type="button" class="btn ghost" data-action="tooi-search-close">' + esc(T('Sluiten', 'Close')) + '</button></div>';
+  card.innerHTML = html;
+}
+
+function openTooiSearch(nodeKey) {
+  state.tooiTargetNode = nodeKey || state.selectedIri || '';
+  state.tooiType = '';
+  state.tooiQuery = '';
+  state.tooiError = null;
+  renderTooiSearchDialog();
+  const dlg = document.getElementById('tooi-search-dialog');
+  if (dlg && !dlg.open) {
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+  if (!state.tooiOrganisaties) {
+    loadTooiDump().then(() => {
+      if (dlg && dlg.open) renderTooiSearchDialog();
+    }).catch(() => {
+      if (dlg && dlg.open) renderTooiSearchDialog();
+    });
+  }
+}
+
+function closeTooiSearch() {
+  const dlg = document.getElementById('tooi-search-dialog');
+  if (!dlg) return;
+  if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+  else dlg.removeAttribute('open');
+}
+
+function applyTooiOrganization(uri, naam) {
+  const targetKey = state.tooiTargetNode;
+  const target = targetKey ? termFromSelection(targetKey) : null;
+  if (!target || !isNamed(target) || !uri) return;
+  const draft = state.createDraft && state.createDraft.iri === targetKey ? state.createDraft : null;
+  const oldIri = target.value;
+  const newIri = uri;
+  closeTooiSearch();
+  state.tooiTargetNode = null;
+  mutate(() => {
+    if (newIri !== oldIri) renameNodeGraph(oldIri, newIri);
+    setLabelValue(nn(newIri), state.lang, naam, false);
+    if (draft) {
+      draft.iri = newIri;
+      draft.autoIri = false;
+    }
+  }, { select: newIri, toast: T('Organisatie gekozen.', 'Organization selected.') });
+}
+
 function showCreateNodeDialog(opts) {
   const o = typeof opts === 'string' ? { defaultType: opts } : (opts || {});
   return new Promise(resolve => {
@@ -1416,6 +1572,9 @@ function handleClick(e) {
     if (action === 'reset-source') { resetSource(); return; }
     if (action === 'edit-open') { openInspector(actionEl.dataset.node); return; }
     if (action === 'edit-close') { closeInspector(); return; }
+    if (action === 'tooi-search-open') { openTooiSearch(actionEl.dataset.node); return; }
+    if (action === 'tooi-search-close') { closeTooiSearch(); return; }
+    if (action === 'tooi-select') { applyTooiOrganization(actionEl.dataset.uri, actionEl.dataset.naam); return; }
     if (action === 'blank-turtle-open') {
       const nodeKey = actionEl.dataset.node || state.selectedIri;
       const scope = actionEl.dataset.scope || '';
@@ -1512,6 +1671,16 @@ function handleClick(e) {
 
 function handleChange(e) {
   const el = e.target;
+  if (el.id === 'tooi-type-select') {
+    state.tooiType = el.value;
+    const input = document.getElementById('tooi-name-search');
+    if (input) {
+      input.disabled = !state.tooiType;
+      if (state.tooiType) input.focus();
+    }
+    updateTooiSearchResults();
+    return;
+  }
   if (el.id === 'sidebar-view') {
     state.sidebarView = SIDEBAR_VIEWS.some(c => c.key === el.value) ? el.value : 'sets';
     renderAll();
@@ -1546,6 +1715,11 @@ function handleChange(e) {
 
 function handleInput(e) {
   const el = e.target;
+  if (el.id === 'tooi-name-search') {
+    state.tooiQuery = el.value;
+    updateTooiSearchResults();
+    return;
+  }
   if (el.id === 'object-search') {
     state.objectQuery = el.value;
     renderObjectSearchResults();
@@ -1707,6 +1881,12 @@ function bindEvents() {
     inspDialog.addEventListener('cancel', (e) => {
       if (state.createDraft) { e.preventDefault(); cancelCreateDraft(); }
     });
+  }
+  const tooiDialog = document.getElementById('tooi-search-dialog');
+  if (tooiDialog) {
+    tooiDialog.addEventListener('click', (e) => { if (e.target === tooiDialog) closeTooiSearch(); });
+    tooiDialog.addEventListener('cancel', (e) => { e.preventDefault(); closeTooiSearch(); });
+    tooiDialog.addEventListener('close', () => { state.tooiTargetNode = null; });
   }
   initSidebarResizer();
   const tb = document.querySelector('.topbar');

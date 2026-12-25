@@ -506,15 +506,15 @@ body.sidebar-resizing .canvas { pointer-events: none; }
   font-size: 13.5px; color: var(--ink-soft); line-height: 1.5;
 }
 .rule-statement .predicate { color: var(--muted); }
-.rule-conditions { margin-top: var(--space-3); display: flex; flex-direction: column; gap: 4px; }
+.rule-conditions { margin-top: var(--space-3); display: flex; flex-direction: column; gap: 6px; }
 .cond-row {
-  display: flex; align-items: flex-start; gap: 8px; padding: 5px 0 5px 6px;
-  margin-left: -6px; border: 0; border-radius: var(--radius-s); background: transparent;
-  text-align: left; width: calc(100% + 6px);
-  transition: background 140ms var(--ease);
+  display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px;
+  margin-left: 0; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--paper);
+  text-align: left; width: 100%;
+  transition: background 140ms var(--ease), border-color 140ms var(--ease);
 }
-.cond-row:hover { background: color-mix(in oklch, var(--paper-deep) 70%, var(--paper)); }
-.cond-row.selected { background: var(--primary-soft); }
+.cond-row:hover { background: color-mix(in oklch, var(--paper-deep) 70%, var(--paper)); border-color: var(--line-strong); }
+.cond-row.selected { background: var(--primary-soft); border-color: var(--primary); }
 .cond-state { flex: none; width: 8px; height: 8px; border-radius: 2px; margin-top: 6px; border: 1px solid currentColor; }
 .cond-state.realized { background: var(--ok); color: var(--paper); border-color: var(--ok); }
 .cond-state.unrealized { background: transparent; color: var(--warn); border-color: var(--warn); }
@@ -540,7 +540,7 @@ body.sidebar-resizing .canvas { pointer-events: none; }
 }
 .rule-props-title .summary-count { margin-left: 6px; vertical-align: middle; }
 .rule-props .meta-grid { margin-top: 0; padding-top: 0; border-top: 0; }
-.constraint-value { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.constraint-value { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--paper); }
 .cond-type { display: inline-flex; vertical-align: middle; margin-right: 2px; }
 
 /* Empty / error states */
@@ -571,7 +571,7 @@ body.sidebar-resizing .canvas { pointer-events: none; }
 .source-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .source-head p { font-size: 12.5px; color: var(--muted); max-width: 64ch; }
 .source-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
-.source-actions .btn { width: 190px; max-width: 100%; white-space: normal; line-height: 1.25; }
+.source-actions .btn { width: auto; max-width: 100%; white-space: normal; line-height: 1.25; }
 .source-editor {
   flex: 1; min-height: 300px; width: 100%; resize: none;
   font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55;
@@ -700,7 +700,7 @@ details.raw-props > summary:hover { color: var(--ink); }
 .insp-head .insp-iri-field { margin-bottom: 0; }
 .insp-section.create-node-footer { border-top: 1px solid var(--line); padding-top: var(--space-4); padding-bottom: var(--space-2); }
 .insp-actions.create-node-actions { flex-direction: row; align-items: center; flex-wrap: wrap; }
-.insp-actions.create-node-actions .btn { width: 190px; max-width: 100%; }
+.insp-actions.create-node-actions .btn { width: auto; max-width: 100%; }
 .insp-head-main { flex: 1; min-width: 0; }
 .insp-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .insp-title-row .insp-title { margin-top: 0; }
@@ -756,7 +756,7 @@ details.raw-props > summary:hover { color: var(--ink); }
 .explain-box .origin { display: inline-block; margin-top: 6px; font-size: 11px; color: var(--faint); }
 
 .insp-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
-.insp-actions .btn { width: 100%; }
+.insp-actions .btn { width: auto; }
 .delete-object-row { display: flex; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; }
 .delete-object-row .btn { flex: none; }
 .delete-object-row .insp-note { flex: 1; min-width: 200px; margin: 0; }
@@ -783,6 +783,7 @@ details.raw-props > summary:hover { color: var(--ink); }
 .insp-section:not(.no-border):not(.no-divider) > .triple-add:not(.logical-add) {
   margin-top: 0;
   padding-top: 0;
+  padding-bottom: var(--space-4);
   border-top: 0;
 }
 .constraint-item { margin-bottom: 4px; }
@@ -887,7 +888,7 @@ details.raw-props > summary:hover { color: var(--ink); }
 .insp-actions .btn, .add-rule-bar .btn, .delete-object-row .btn,
 .triple-add .btn:not(.icon-only), .ref-add .btn:not(.icon-only),
 .modal-actions .btn, .insp-actions.create-node-actions .btn {
-  width: 190px; max-width: 100%;
+  width: auto; max-width: 190px;
   min-height: 34px; padding: 6px 8px; font-size: 11.5px;
   justify-content: center; text-align: center; white-space: normal; line-height: 1.25;
   overflow-wrap: normal; word-break: normal; hyphens: none;
@@ -943,7 +944,20 @@ body.drag-over::after {
 .modal-card p { font-size: 13.5px; color: var(--ink-soft); line-height: 1.55; }
 .modal-card .field-error { font-size: 12px; color: var(--bad); }
 .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-.modal-actions .btn { width: 190px; max-width: 100%; }
+.modal-actions .btn { width: auto; max-width: 100%; }
+.tooi-search-dialog { max-width: min(760px, calc(100vw - 32px)); }
+.tooi-search-dialog .modal-card { max-height: 88vh; }
+.tooi-search-results { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; margin-top: 8px; }
+.tooi-result-list { display: flex; flex-direction: column; gap: 6px; }
+.tooi-result {
+  display: flex; flex-direction: column; gap: 2px; text-align: left; width: 100%;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-s);
+  padding: 8px 10px; cursor: pointer; transition: background 140ms var(--ease), border-color 140ms var(--ease);
+}
+.tooi-result:hover { background: var(--primary-soft); border-color: var(--primary); }
+.tooi-result-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.tooi-result-meta { font-size: 11.5px; color: var(--muted); }
+.tooi-result-uri { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); overflow-wrap: anywhere; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1180px) {
@@ -1098,6 +1112,10 @@ body.drag-over::after {
         <button type="button" class="btn ghost" data-modal-action="cancel"><span data-i18n="cancel">Annuleren</span></button>
       </div>
     </div>
+  </dialog>
+
+  <dialog id="tooi-search-dialog" class="modal-dialog tooi-search-dialog" aria-labelledby="tooi-search-title">
+    <div class="modal-card" id="tooi-search-card"></div>
   </dialog>
 
   <script>
@@ -1722,6 +1740,12 @@ const state = {
   blankTurtleScope: '',
   blankTurtleText: '',
   blankTurtleError: null,
+  tooiOrganisaties: null,
+  tooiLoadPromise: null,
+  tooiError: null,
+  tooiTargetNode: null,
+  tooiType: '',
+  tooiQuery: '',
   objectQuery: '',
   issueCache: null,
   projectFiles: [],
@@ -4773,7 +4797,8 @@ const ICONS = {
   chevron: '<path d="M6 3.8 10.2 8 6 12.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
   external: '<path d="M9.2 3.2h3.6v3.6M12.8 3.2 7.2 8.8M6 3.8H3.6v8.6h8.6V10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
   arrow: '<path d="M3 8h9M9 4.6 12.4 8 9 11.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
-  edit: '<path d="M3 13l.5-2.3L10.7 3.5l1.8 1.8L5.3 12.5 3 13z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none"/><path d="M9.8 4.4l1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'
+  edit: '<path d="M3 13l.5-2.3L10.7 3.5l1.8 1.8L5.3 12.5 3 13z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" fill="none"/><path d="M9.8 4.4l1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  search: '<circle cx="7" cy="7" r="4.2" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M10.2 10.2 13.5 13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
 };
 
 function icon(name, cls) {
@@ -5028,7 +5053,7 @@ function updateActiveDocumentIndicator() {
     .filter(Boolean)
     .map(f => typeof f === 'string' ? { name: f, resources: 0 } : { name: f.name || '', resources: typeof f.resources === 'number' ? f.resources : 0 });
   const filesWord = files.length === 1 ? T('bestand', 'file') : T('bestanden', 'files');
-  const policiesLabel = policies.length + ' ' + (policies.length === 1 ? T('beleid', 'Policy') : T('beleidsobjecten', 'Policies'));
+  const policiesLabel = policies.length + ' ' + (policies.length === 1 ? T('beleidsobject', 'Policy') : T('beleidsobjecten', 'Policies'));
   const open = !!state.projectFilesOpen;
   metaEl.innerHTML = '<button type="button" class="project-files-link" data-action="show-project-files" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="project-files-popover" title="' + escAttr(T('Bekijk de bestanden en het aantal resources per bestand', 'View the files and the number of resources in each file')) + '">'
     + esc(String(files.length)) + ' <span class="project-files-word">' + esc(filesWord) + '</span></button>'
@@ -6067,7 +6092,7 @@ function renderPolicyInspector(policy) {
     + relCandidates.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(disambiguatedLabel(t, relCandLabelCounts, referenceLabel)) + '</option>').join('')
     + '<option value="__new__">' + esc(T('＋ Nieuw object aanmaken…', '＋ Create new object…')) + '</option>'
     + '</select>'
-    + '<button type="button" class="btn ghost small" data-action="add-policy-relation">' + icon('plus') + ' ' + esc(T('Beleidsrelatie toevoegen', 'Add policy relation')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-policy-relation">' + icon('plus') + ' ' + esc(T('Beleidsrelatie', 'Policy relation')) + '</button>'
     + '</div>';
   html += '</div>';
 
@@ -6144,7 +6169,7 @@ function renderFunctionAddForm(node, excludeValues) {
     + '<option value="" selected>' + esc(T('— kies partij —', '— choose party —')) + '</option>'
     + cands.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(disambiguatedLabel(t, candLabelCounts, referenceLabel)) + '</option>').join('')
     + '</select>'
-    + '<button type="button" class="btn ghost small" data-action="add-function" data-node="' + escAttr(selectKey(node)) + '">' + icon('plus') + ' ' + esc(T('Partijrol toevoegen', 'Add party role')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-function" data-node="' + escAttr(selectKey(node)) + '">' + icon('plus') + ' ' + esc(T('Partijrol', 'Party role')) + '</button>'
     + '</div></div>';
   return html;
 }
@@ -6163,7 +6188,7 @@ function renderRelationAddForm(node) {
     + '<option value="" selected>' + esc(T('— kies asset —', '— choose asset —')) + '</option>'
     + cands.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(disambiguatedLabel(t, candLabelCounts, referenceLabel)) + '</option>').join('')
     + '</select>'
-    + '<button type="button" class="btn ghost small" data-action="add-relation" data-node="' + escAttr(selectKey(node)) + '">' + icon('plus') + ' ' + esc(T('Relatie toevoegen', 'Add relation')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-relation" data-node="' + escAttr(selectKey(node)) + '">' + icon('plus') + ' ' + esc(T('Relatie', 'Relation')) + '</button>'
     + '</div></div>';
   return html;
 }
@@ -6344,15 +6369,15 @@ function renderRuleInspector(rule) {
     }
     html += '</div>';
   }
-  html += '<div class="insp-actions row"><button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde toevoegen', 'Add Constraint')) + '</button>'
-    + '<button type="button" class="btn ghost" data-action="add-logical-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Logische voorwaarde toevoegen', 'Add logical Constraint')) + '</button></div>';
+  html += '<div class="insp-actions row"><button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde', 'Constraint')) + '</button>'
+    + '<button type="button" class="btn ghost" data-action="add-logical-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Logische voorwaarde', 'Logical Constraint')) + '</button></div>';
   html += '</div>';
 
   html += renderReferencesSection(rule);
 
   html += '<div class="insp-section no-border"><div class="insp-actions row">'
-    + '<button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde toevoegen', 'Add Constraint')) + '</button>'
-    + '<button type="button" class="btn ghost" data-action="add-logical-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Logische voorwaarde toevoegen', 'Add logical Constraint')) + '</button>'
+    + '<button type="button" class="btn ghost" data-action="add-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Voorwaarde', 'Constraint')) + '</button>'
+    + '<button type="button" class="btn ghost" data-action="add-logical-constraint" data-rule="' + escAttr(rule.value) + '">' + icon('plus') + ' ' + esc(T('Logische voorwaarde', 'Logical Constraint')) + '</button>'
     + '<button type="button" class="btn danger" data-action="delete-rule" data-rule="' + escAttr(rule.value) + '">' + esc(T('Regel loskoppelen van dit beleid', 'Unlink Rule from this Policy')) + '</button>'
     + '</div></div>';
 
@@ -6595,6 +6620,9 @@ function datatypeOptions(current) {
 }
 
 /* ---- Generic node inspector ---- */
+function isPartyNode(node) {
+  return hasType(node, ODRL.Party) || termIsA(node, ODRL.Party);
+}
 function renderNodeInspector(node) {
   const di = definitionInfo(node);
   const dataLabel = getLabelInData(node, state.lang);
@@ -6607,6 +6635,10 @@ function renderNodeInspector(node) {
   if (di.source === 'bundle' || (di.text && !dataDef)) html += '<div class="explain-box"><div class="explain-label">' + esc(T('Uitleg', 'Definition')) + '</div>' + esc(di.text) + (di.source === 'bundle' ? '<div class="origin">' + esc(T('Standaardlabelbundel ODRL-kerntermen', 'Default label bundle ODRL core terms')) + '</div>' : '') + '</div>';
   else if (!di.text && !draftHere) html += '<p class="insp-note">' + esc(T('Nog geen definitie in de geladen graaf.', 'No definition in the loaded graph yet.')) + '</p>';
   html += '</div>';
+
+  if (isNamed(node) && isPartyNode(node)) {
+    html += '<div class="insp-section"><div class="insp-actions"><button type="button" class="btn ghost" data-action="tooi-search-open" data-node="' + escAttr(selectKey(node)) + '">' + icon('search') + ' ' + esc(T('Organisatie zoeken', 'Search organization')) + '</button></div></div>';
+  }
 
   const shape = findFormShape(node);
   if (shape) html += '<div class="insp-section"><h3>' + esc(T('Domeinvorm', 'Domain form')) + ' <span class="hint">' + esc(shortClassLabel(shape).full) + '</span></h3>' + renderDomainForm(node, shape) + '</div>';
@@ -6945,7 +6977,7 @@ function renderGenericPropertiesSection(node) {
     + '<input class="triple-add-lang" type="text" data-role="add-lang" placeholder="' + escAttr(T('taal', 'language')) + '" aria-label="' + escAttr(T('Taal voor nieuwe eigenschap', 'Language for new property')) + '">'
     + '<input class="triple-add-value" type="text" data-role="add-value" placeholder="' + escAttr(T('waarde', 'value')) + '" aria-label="' + escAttr(T('Waarde voor nieuwe eigenschap', 'Value for new property')) + '">'
     + '</div>'
-    + '<button type="button" class="btn ghost small" data-action="add-triple">' + icon('plus') + ' ' + esc(T('Eigenschap toevoegen', 'Add property')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-triple">' + icon('plus') + ' ' + esc(T('Eigenschap', 'Property')) + '</button>'
     + '</div>';
   html += '</div>';
   return html;
@@ -7002,7 +7034,7 @@ function renderReferencesSection(node) {
     + refCandidates.map(t => '<option value="' + escAttr(compactIri(t.value)) + '">' + esc(disambiguatedLabel(t, refCandLabelCounts, referenceLabel)) + '</option>').join('')
     + '<option value="__new__">' + esc(T('＋ Nieuw object aanmaken…', '＋ Create new object…')) + '</option>'
     + '</select>'
-    + '<button type="button" class="btn ghost small" data-action="add-reference">' + icon('plus') + ' ' + esc(T('Verwijzing toevoegen', 'Add reference')) + '</button>'
+    + '<button type="button" class="btn ghost small" data-action="add-reference">' + icon('plus') + ' ' + esc(T('Verwijzing', 'Reference')) + '</button>'
     + '</div>';
   html += '</div>';
   return html;
@@ -8339,6 +8371,162 @@ function mintCreateIri(baseIri, slug, ignoreIri) {
   return ns + slug + '-' + Date.now();
 }
 
+function tooiNormalize(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function tooiDumpUrls() {
+  return [
+    'data/tooi-organisaties.json',
+    'https://raw.githubusercontent.com/dgreefhorst/ODRL-Editor/main/data/tooi-organisaties.json'
+  ];
+}
+
+function loadTooiDump() {
+  if (state.tooiOrganisaties) return Promise.resolve(state.tooiOrganisaties);
+  if (state.tooiLoadPromise) return state.tooiLoadPromise;
+  state.tooiLoadPromise = (async () => {
+    let lastError = null;
+    for (const url of tooiDumpUrls()) {
+      try {
+        const res = await fetch(url, { cache: 'force-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data && Array.isArray(data.organisaties) ? data.organisaties : []);
+        if (!list.length) throw new Error(T('lege organisatielijst', 'empty organization list'));
+        state.tooiOrganisaties = list;
+        state.tooiError = null;
+        return list;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    state.tooiError = lastError && lastError.message ? lastError.message : String(lastError || 'onbekende fout');
+    throw lastError || new Error(state.tooiError);
+  })().finally(() => { state.tooiLoadPromise = null; });
+  return state.tooiLoadPromise;
+}
+
+function tooiOrganizationTypes() {
+  const set = new Set();
+  for (const o of state.tooiOrganisaties || []) {
+    for (const part of String(o.type || '').split(';')) {
+      const type = part.trim();
+      if (type) set.add(type);
+    }
+  }
+  return [...set].sort((a, b) => compareLocalized(a, b));
+}
+
+function tooiOrganizationMatches(o) {
+  const types = String(o.type || '').split(';').map(s => s.trim());
+  if (!state.tooiType || !types.includes(state.tooiType)) return false;
+  const q = tooiNormalize(state.tooiQuery).trim();
+  if (!q) return true;
+  return tooiNormalize(o.naam).includes(q)
+    || tooiNormalize(o.uri).includes(q)
+    || tooiNormalize(o.kvkNummer).includes(q);
+}
+
+function renderTooiSearchResultsHtml() {
+  if (state.tooiError) {
+    return '<p class="insp-warn">' + esc(T('De organisatielijst kon niet worden geladen: ', 'Could not load the organization list: ') + state.tooiError) + '</p>';
+  }
+  if (!state.tooiOrganisaties) {
+    return '<p class="insp-note">' + esc(T('Organisatielijst laden…', 'Loading organization list…')) + '</p>';
+  }
+  if (!state.tooiType) {
+    return '<p class="insp-note">' + esc(T('Kies eerst een organisatietype.', 'Choose an organization type first.')) + '</p>';
+  }
+  const matches = state.tooiOrganisaties.filter(tooiOrganizationMatches);
+  if (!matches.length) {
+    return '<p class="insp-note">' + esc(T('Geen organisaties gevonden.', 'No organizations found.')) + '</p>';
+  }
+  const shown = matches.slice(0, 300);
+  let html = '<div class="tooi-result-list">';
+  for (const o of shown) {
+    const typeText = String(o.type || '').split(';').map(s => s.trim()).filter(Boolean).join(', ');
+    html += '<button type="button" class="tooi-result" data-action="tooi-select" data-uri="' + escAttr(o.uri) + '" data-naam="' + escAttr(o.naam) + '">'
+      + '<span class="tooi-result-name">' + esc(o.naam) + '</span>'
+      + '<span class="tooi-result-meta">' + esc(typeText) + (o.kvkNummer ? ' · KvK ' + esc(o.kvkNummer) : '') + '</span>'
+      + '<span class="tooi-result-uri">' + esc(o.uri) + '</span>'
+      + '</button>';
+  }
+  html += '</div>';
+  if (matches.length > shown.length) {
+    html += '<p class="insp-note">' + esc(T((matches.length - shown.length) + ' meer resultaten; verfijn de zoekopdracht.', (matches.length - shown.length) + ' more results; refine your search.')) + '</p>';
+  }
+  return html;
+}
+
+function updateTooiSearchResults() {
+  const el = document.getElementById('tooi-search-results');
+  if (el) el.innerHTML = renderTooiSearchResultsHtml();
+}
+
+function renderTooiSearchDialog() {
+  const card = document.getElementById('tooi-search-card');
+  if (!card) return;
+  const disabled = !state.tooiOrganisaties ? ' disabled' : '';
+  const types = tooiOrganizationTypes();
+  let html = '<h2 id="tooi-search-title">' + esc(T('Organisatie zoeken', 'Search organization')) + '</h2>';
+  html += '<p>' + esc(T('Kies eerst een organisatietype en zoek daarna op naam.', 'First choose an organization type, then search by name.')) + '</p>';
+  html += '<div class="field"><label for="tooi-type-select">' + esc(T('Type organisatie', 'Organization type')) + '</label><select id="tooi-type-select"' + disabled + '>';
+  html += '<option value="">' + esc(T('— kies type —', '— choose type —')) + '</option>';
+  for (const type of types) html += '<option value="' + escAttr(type) + '"' + (type === state.tooiType ? ' selected' : '') + '>' + esc(type) + '</option>';
+  html += '</select></div>';
+  html += '<div class="field"><label for="tooi-name-search">' + esc(T('Naam', 'Name')) + '</label><input id="tooi-name-search" type="search" value="' + escAttr(state.tooiQuery || '') + '" placeholder="' + escAttr(T('Zoek op naam…', 'Search by name…')) + '"' + (disabled || !state.tooiType ? ' disabled' : '') + '></div>';
+  html += '<div id="tooi-search-results" class="tooi-search-results">' + renderTooiSearchResultsHtml() + '</div>';
+  html += '<div class="modal-actions"><button type="button" class="btn ghost" data-action="tooi-search-close">' + esc(T('Sluiten', 'Close')) + '</button></div>';
+  card.innerHTML = html;
+}
+
+function openTooiSearch(nodeKey) {
+  state.tooiTargetNode = nodeKey || state.selectedIri || '';
+  state.tooiType = '';
+  state.tooiQuery = '';
+  state.tooiError = null;
+  renderTooiSearchDialog();
+  const dlg = document.getElementById('tooi-search-dialog');
+  if (dlg && !dlg.open) {
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+  if (!state.tooiOrganisaties) {
+    loadTooiDump().then(() => {
+      if (dlg && dlg.open) renderTooiSearchDialog();
+    }).catch(() => {
+      if (dlg && dlg.open) renderTooiSearchDialog();
+    });
+  }
+}
+
+function closeTooiSearch() {
+  const dlg = document.getElementById('tooi-search-dialog');
+  if (!dlg) return;
+  if (typeof dlg.close === 'function' && dlg.open) dlg.close();
+  else dlg.removeAttribute('open');
+}
+
+function applyTooiOrganization(uri, naam) {
+  const targetKey = state.tooiTargetNode;
+  const target = targetKey ? termFromSelection(targetKey) : null;
+  if (!target || !isNamed(target) || !uri) return;
+  const draft = state.createDraft && state.createDraft.iri === targetKey ? state.createDraft : null;
+  const oldIri = target.value;
+  const newIri = uri;
+  closeTooiSearch();
+  state.tooiTargetNode = null;
+  mutate(() => {
+    if (newIri !== oldIri) renameNodeGraph(oldIri, newIri);
+    setLabelValue(nn(newIri), state.lang, naam, false);
+    if (draft) {
+      draft.iri = newIri;
+      draft.autoIri = false;
+    }
+  }, { select: newIri, toast: T('Organisatie gekozen.', 'Organization selected.') });
+}
+
 function showCreateNodeDialog(opts) {
   const o = typeof opts === 'string' ? { defaultType: opts } : (opts || {});
   return new Promise(resolve => {
@@ -8708,6 +8896,9 @@ function handleClick(e) {
     if (action === 'reset-source') { resetSource(); return; }
     if (action === 'edit-open') { openInspector(actionEl.dataset.node); return; }
     if (action === 'edit-close') { closeInspector(); return; }
+    if (action === 'tooi-search-open') { openTooiSearch(actionEl.dataset.node); return; }
+    if (action === 'tooi-search-close') { closeTooiSearch(); return; }
+    if (action === 'tooi-select') { applyTooiOrganization(actionEl.dataset.uri, actionEl.dataset.naam); return; }
     if (action === 'blank-turtle-open') {
       const nodeKey = actionEl.dataset.node || state.selectedIri;
       const scope = actionEl.dataset.scope || '';
@@ -8804,6 +8995,16 @@ function handleClick(e) {
 
 function handleChange(e) {
   const el = e.target;
+  if (el.id === 'tooi-type-select') {
+    state.tooiType = el.value;
+    const input = document.getElementById('tooi-name-search');
+    if (input) {
+      input.disabled = !state.tooiType;
+      if (state.tooiType) input.focus();
+    }
+    updateTooiSearchResults();
+    return;
+  }
   if (el.id === 'sidebar-view') {
     state.sidebarView = SIDEBAR_VIEWS.some(c => c.key === el.value) ? el.value : 'sets';
     renderAll();
@@ -8838,6 +9039,11 @@ function handleChange(e) {
 
 function handleInput(e) {
   const el = e.target;
+  if (el.id === 'tooi-name-search') {
+    state.tooiQuery = el.value;
+    updateTooiSearchResults();
+    return;
+  }
   if (el.id === 'object-search') {
     state.objectQuery = el.value;
     renderObjectSearchResults();
@@ -8999,6 +9205,12 @@ function bindEvents() {
     inspDialog.addEventListener('cancel', (e) => {
       if (state.createDraft) { e.preventDefault(); cancelCreateDraft(); }
     });
+  }
+  const tooiDialog = document.getElementById('tooi-search-dialog');
+  if (tooiDialog) {
+    tooiDialog.addEventListener('click', (e) => { if (e.target === tooiDialog) closeTooiSearch(); });
+    tooiDialog.addEventListener('cancel', (e) => { e.preventDefault(); closeTooiSearch(); });
+    tooiDialog.addEventListener('close', () => { state.tooiTargetNode = null; });
   }
   initSidebarResizer();
   const tb = document.querySelector('.topbar');

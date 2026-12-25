@@ -2,13 +2,13 @@
 
 Deze lijst bevat de originele termen uit de ODRL-specificatie (ODRL Information Model 2.2 en ODRL Vocabulary & Expression 2.2, aangevuld met de Creative Commons-actietermen) en de Nederlandse termen zoals de Editor ze gebruikt, inclusief de meervoudsvorm.
 
-In de Nederlandse teksten wordt *policy* vertaald als **beleid**; het meervoud is **beleidsobjecten**. Voor werkwoordsmatige acties, operatoren, relatie-eigenschappen en niet-telbare begrippen is geen meervoudsvorm; dat is met `—` aangegeven.
+In de Nederlandse teksten wordt *policy* vertaald als **beleidsobject**; het meervoud is **beleidsobjecten**. Voor werkwoordsmatige acties, operatoren, relatie-eigenschappen en niet-telbare begrippen is geen meervoudsvorm; dat is met `—` aangegeven.
 
 ## Klassen
 
 | Originele term (CURIE + Engels) | Nederlandse term | Meervoud |
 | --- | --- | --- |
-| `odrl:Policy` (Policy) | beleid | beleidsobjecten |
+| `odrl:Policy` (Policy) | beleidsobject | beleidsobjecten |
 | `odrl:Set` (Set) | regelset | regelsets |
 | `odrl:Offer` (Offer) | aanbod | aanbiedingen |
 | `odrl:Agreement` (Agreement) | overeenkomst | overeenkomsten |
