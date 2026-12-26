@@ -6623,6 +6623,12 @@ function datatypeOptions(current) {
 function isPartyNode(node) {
   return hasType(node, ODRL.Party) || termIsA(node, ODRL.Party);
 }
+function partyHasOrganization(node) {
+  if (!isNamed(node)) return false;
+  if (node.value.startsWith('https://identifier.overheid.nl/tooi/id/')) return true;
+  const li = labelInfo(node);
+  return (li.source === 'data' || li.source === 'bundle') && !!(li.text && li.text.trim());
+}
 function renderNodeInspector(node) {
   const di = definitionInfo(node);
   const dataLabel = getLabelInData(node, state.lang);
@@ -6636,7 +6642,7 @@ function renderNodeInspector(node) {
   else if (!di.text && !draftHere) html += '<p class="insp-note">' + esc(T('Nog geen definitie in de geladen graaf.', 'No definition in the loaded graph yet.')) + '</p>';
   html += '</div>';
 
-  if (isNamed(node) && isPartyNode(node)) {
+  if (isNamed(node) && isPartyNode(node) && !partyHasOrganization(node)) {
     html += '<div class="insp-section"><div class="insp-actions"><button type="button" class="btn ghost" data-action="tooi-search-open" data-node="' + escAttr(selectKey(node)) + '">' + icon('search') + ' ' + esc(T('Organisatie zoeken', 'Search organization')) + '</button></div></div>';
   }
 
