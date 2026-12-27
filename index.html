@@ -8426,7 +8426,7 @@ function tooiOrganizationTypes() {
 
 function tooiOrganizationMatches(o) {
   const types = String(o.type || '').split(';').map(s => s.trim());
-  if (!state.tooiType || !types.includes(state.tooiType)) return false;
+  if (state.tooiType && !types.includes(state.tooiType)) return false;
   const q = tooiNormalize(state.tooiQuery).trim();
   if (!q) return true;
   return tooiNormalize(o.naam).includes(q)
@@ -8441,9 +8441,6 @@ function renderTooiSearchResultsHtml() {
   if (!state.tooiOrganisaties) {
     return '<p class="insp-note">' + esc(T('Organisatielijst laden…', 'Loading organization list…')) + '</p>';
   }
-  if (!state.tooiType) {
-    return '<p class="insp-note">' + esc(T('Kies eerst een organisatietype.', 'Choose an organization type first.')) + '</p>';
-  }
   const matches = state.tooiOrganisaties.filter(tooiOrganizationMatches);
   if (!matches.length) {
     return '<p class="insp-note">' + esc(T('Geen organisaties gevonden.', 'No organizations found.')) + '</p>';
@@ -8454,7 +8451,7 @@ function renderTooiSearchResultsHtml() {
     const typeText = String(o.type || '').split(';').map(s => s.trim()).filter(Boolean).join(', ');
     html += '<button type="button" class="tooi-result" data-action="tooi-select" data-uri="' + escAttr(o.uri) + '" data-naam="' + escAttr(o.naam) + '">'
       + '<span class="tooi-result-name">' + esc(o.naam) + '</span>'
-      + '<span class="tooi-result-meta">' + esc(typeText) + (o.kvkNummer ? ' · KvK ' + esc(o.kvkNummer) : '') + '</span>'
+      + '<span class="tooi-result-meta">' + esc(typeText) + '</span>'
       + '<span class="tooi-result-uri">' + esc(o.uri) + '</span>'
       + '</button>';
   }
@@ -8476,12 +8473,12 @@ function renderTooiSearchDialog() {
   const disabled = !state.tooiOrganisaties ? ' disabled' : '';
   const types = tooiOrganizationTypes();
   let html = '<h2 id="tooi-search-title">' + esc(T('Organisatie zoeken', 'Search organization')) + '</h2>';
-  html += '<p>' + esc(T('Kies eerst een organisatietype en zoek daarna op naam.', 'First choose an organization type, then search by name.')) + '</p>';
-  html += '<div class="field"><label for="tooi-type-select">' + esc(T('Type organisatie', 'Organization type')) + '</label><select id="tooi-type-select"' + disabled + '>';
-  html += '<option value="">' + esc(T('— kies type —', '— choose type —')) + '</option>';
+  html += '<p>' + esc(T('Kies optioneel een organisatietype en zoek op naam.', 'Optionally choose an organization type and search by name.')) + '</p>';
+  html += '<div class="field"><label for="tooi-type-select">' + esc(T('Type organisatie (optioneel)', 'Organization type (optional)')) + '</label><select id="tooi-type-select"' + disabled + '>';
+  html += '<option value="">' + esc(T('— alle types —', '— all types —')) + '</option>';
   for (const type of types) html += '<option value="' + escAttr(type) + '"' + (type === state.tooiType ? ' selected' : '') + '>' + esc(type) + '</option>';
   html += '</select></div>';
-  html += '<div class="field"><label for="tooi-name-search">' + esc(T('Naam', 'Name')) + '</label><input id="tooi-name-search" type="search" value="' + escAttr(state.tooiQuery || '') + '" placeholder="' + escAttr(T('Zoek op naam…', 'Search by name…')) + '"' + (disabled || !state.tooiType ? ' disabled' : '') + '></div>';
+  html += '<div class="field"><label for="tooi-name-search">' + esc(T('Naam', 'Name')) + '</label><input id="tooi-name-search" type="search" value="' + escAttr(state.tooiQuery || '') + '" placeholder="' + escAttr(T('Zoek op naam…', 'Search by name…')) + '"' + disabled + '></div>';
   html += '<div id="tooi-search-results" class="tooi-search-results">' + renderTooiSearchResultsHtml() + '</div>';
   html += '<div class="modal-actions"><button type="button" class="btn ghost" data-action="tooi-search-close">' + esc(T('Sluiten', 'Close')) + '</button></div>';
   card.innerHTML = html;
@@ -9003,11 +9000,6 @@ function handleChange(e) {
   const el = e.target;
   if (el.id === 'tooi-type-select') {
     state.tooiType = el.value;
-    const input = document.getElementById('tooi-name-search');
-    if (input) {
-      input.disabled = !state.tooiType;
-      if (state.tooiType) input.focus();
-    }
     updateTooiSearchResults();
     return;
   }
